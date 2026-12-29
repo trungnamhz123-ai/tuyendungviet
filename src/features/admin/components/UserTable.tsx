@@ -1,0 +1,783 @@
+'use client';
+
+import React, { useState, useMemo, useEffect } from 'react';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/common/Table';
+import { Badge } from '@/components/common/Badge';
+import { Button } from '@/components/common/Button';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { PermissionModal } from './PermissionModal';
+import { User, Role, UserStatus, AllowedPortal } from '@/types/common';
+
+interface UserFullDetails {
+  id: string;
+  email: string;
+  role: Role;
+  status: UserStatus;
+  fullName?: string;
+  phone?: string;
+  isVerified?: boolean;
+  allowedPortals?: AllowedPortal[];
+  permissionAuditLogs?: Array<{
+    adminId: string;
+    targetUserId: string;
+    grantedPortals: AllowedPortal[];
+    timestamp: string;
+  }>;
+  companyName?: string;
+  taxCode?: string;
+  licenseNumber?: string;
+  licenseFileUrl?: string;
+  companyAddress?: string;
+  industry?: string;
+  employeeScale?: string;
+  website?: string;
+  title?: string;
+  location?: string;
+  bio?: string;
+  skills?: string;
+  experience?: string;
+  education?: string;
+  cv?: {
+    name: string;
+    size: string;
+    uploadedAt: string;
+    mimeType?: string;
+    base64?: string;
+    extractedText?: string;
+  } | null;
+  aiEvaluation?: {
+    cvScore?: number;
+    cvLevel?: string;
+    cvSummary?: string;
+  } | null;
+  aiConsent?: {
+    accepted: boolean;
+    acceptedAt?: string | null;
+    revokedAt?: string | null;
+    policyVersion?: string;
+  } | null;
+  jobsCount?: number;
+  applicationsCount?: number;
+  createdAt?: string | null;
+}
+
+export interface UserTableProps {
+  users: User[];
+  initialRole?: RoleTab;
+  onToggleStatus: (userId: string) => Promise<unknown>;
+  onDeleteUser: (userId: string) => Promise<unknown>;
+  onUpdatePermissions: (userId: string, allowedPortals: AllowedPortal[]) => Promise<unknown>;
+}
+
+type RoleTab = 'ALL' | 'Candidate' | 'Recruiter' | 'Admin';
+type StatusFilter = 'ALL' | 'Active' | 'Banned' | 'Inactive';
+
+export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL', onToggleStatus, onDeleteUser, onUpdatePermissions }) => {
+  // Filtering & Search states
+  const [activeTab, setActiveTab] = useState<RoleTab>(initialRole);
+
+  useEffect(() => {
+    setActiveTab(initialRole);
+  }, [initialRole]);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [searchTerm, setSearchTerm] = useState<string>('');
+
+  // Confirmation dialog states
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [dialogAction, setDialogAction] = useState<'toggle' | 'delete'>('toggle');
+  const [isDialogOpen, setIsDialogOpen] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  // Permission modal states
+  const [permUser, setPermUser] = useState<User | null>(null);
+  const [isPermModalOpen, setIsPermModalOpen] = useState(false);
+
+  // Full details inspection modal states
+  const [detailModalOpen, setDetailModalOpen] = useState<boolean>(false);
+  const [detailLoading, setDetailLoading] = useState<boolean>(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [userDetails, setUserDetails] = useState<UserFullDetails | null>(null);
+
+  const handleInspectUser = async (u: User) => {
+    setDetailModalOpen(true);
+    setDetailLoading(true);
+    setDetailError(null);
+    setUserDetails(null);
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(u.id)}/details`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setDetailError(json?.message || 'Không thể tải thông tin chi tiết tài khoản');
+      } else {
+        setUserDetails(json.data);
+      }
+    } catch {
+      setDetailError('Lỗi kết nối máy chủ khi tra cứu tài khoản');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  // Compute Role counts
+  const counts = useMemo(() => {
+    const candidate = users.filter((u) => u.role === 'Candidate').length;
+    const recruiter = users.filter((u) => u.role === 'Recruiter').length;
+    const admin = users.filter((u) => u.role === 'Admin').length;
+    return {
+      all: users.length,
+      candidate,
+      recruiter,
+      admin,
+    };
+  }, [users]);
+
+  // Active status counts per role for stats cards
+  const statsSummary = useMemo(() => {
+    const activeCandidates = users.filter((u) => u.role === 'Candidate' && u.status === 'Active').length;
+    const bannedCandidates = users.filter((u) => u.role === 'Candidate' && u.status === 'Banned').length;
+
+    const activeRecruiters = users.filter((u) => u.role === 'Recruiter' && u.status === 'Active').length;
+    const inactiveRecruiters = users.filter((u) => u.role === 'Recruiter' && (u.status === 'Inactive' || u.status === 'Banned')).length;
+
+    const activeAdmins = users.filter((u) => u.role === 'Admin').length;
+
+    return {
+      activeCandidates,
+      bannedCandidates,
+      activeRecruiters,
+      inactiveRecruiters,
+      activeAdmins,
+    };
+  }, [users]);
+
+  // Filtered Users List
+  const filteredUsers = useMemo(() => {
+    return users.filter((user) => {
+      // 1. Filter by Role Tab
+      if (activeTab !== 'ALL' && user.role !== activeTab) {
+        return false;
+      }
+      // 2. Filter by Status
+      if (statusFilter !== 'ALL' && user.status !== statusFilter) {
+        return false;
+      }
+      // 3. Search query filter
+      if (searchTerm.trim()) {
+        const query = searchTerm.toLowerCase().trim();
+        const matchEmail = (user.email || '').toLowerCase().includes(query);
+        const matchId = (user.id || '').toLowerCase().includes(query);
+        return matchEmail || matchId;
+      }
+      return true;
+    });
+  }, [users, activeTab, statusFilter, searchTerm]);
+
+  const handleOpenConfirm = (user: User) => {
+    setSelectedUser(user);
+    setIsDialogOpen(true);
+  };
+
+  const handleConfirmAction = async () => {
+    if (!selectedUser) return;
+    setIsLoading(true);
+    try {
+      await onToggleStatus(selectedUser.id);
+    } finally {
+      setIsLoading(false);
+      setIsDialogOpen(false);
+      setSelectedUser(null);
+    }
+  };
+
+  const renderRoleBadge = (role: Role) => {
+    switch (role) {
+      case 'Admin':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold rounded-lg shadow-sm">
+            <span>🛡️</span> Admin (Quản trị)
+          </span>
+        );
+      case 'Recruiter':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold rounded-lg shadow-sm">
+            <span>🏢</span> Nhà Tuyển Dụng
+          </span>
+        );
+      case 'Candidate':
+      default:
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold rounded-lg shadow-sm">
+            <span>👤</span> Ứng Viên
+          </span>
+        );
+    }
+  };
+
+  const renderStatusBadge = (status: UserStatus) => {
+    switch (status) {
+      case 'Active':
+        return <Badge variant="success">Hoạt động (Active)</Badge>;
+      case 'Banned':
+        return <Badge variant="danger">Đã khóa (Banned)</Badge>;
+      default:
+        return <Badge variant="warning">Ngừng (Inactive)</Badge>;
+    }
+  };
+
+  const formatDate = (dateStr: string) => {
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    } catch {
+      return dateStr;
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      
+      {/* ── 1. PHÂN LOẠI 3 NHÓM NGƯỜI DÙNG STATS CARDS ── */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        
+        {/* CARD 1: ỨNG VIÊN */}
+        <div
+          onClick={() => setActiveTab('Candidate')}
+          className={`p-5 rounded-3xl border transition-all cursor-pointer shadow-sm ${
+            activeTab === 'Candidate'
+              ? 'bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 ring-2 ring-emerald-500/20'
+              : 'bg-white dark:bg-slate-900 border-gray-200/80 dark:border-slate-800 hover:border-emerald-200 dark:hover:border-emerald-900'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="w-10 h-10 rounded-2xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl font-bold">
+              👤
+            </span>
+            <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{counts.candidate}</span>
+          </div>
+          <div className="mt-3">
+            <h3 className="font-extrabold text-sm text-gray-900 dark:text-white">Ứng Viên (Candidate)</h3>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+              {statsSummary.activeCandidates} tài khoản đang mở · {statsSummary.bannedCandidates} bị khóa
+            </p>
+          </div>
+        </div>
+
+        {/* CARD 2: NHÀ TUYỂN DỤNG */}
+        <div
+          onClick={() => setActiveTab('Recruiter')}
+          className={`p-5 rounded-3xl border transition-all cursor-pointer shadow-sm ${
+            activeTab === 'Recruiter'
+              ? 'bg-blue-50/90 dark:bg-blue-950/50 border-blue-300 dark:border-blue-800 ring-2 ring-blue-500/20'
+              : 'bg-white dark:bg-slate-900 border-gray-200/80 dark:border-slate-800 hover:border-blue-200 dark:hover:border-blue-900'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="w-10 h-10 rounded-2xl bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xl font-bold">
+              🏢
+            </span>
+            <span className="text-2xl font-black text-blue-600 dark:text-blue-400">{counts.recruiter}</span>
+          </div>
+          <div className="mt-3">
+            <h3 className="font-extrabold text-sm text-gray-900 dark:text-white">Nhà Tuyển Dụng (Recruiter)</h3>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+              {statsSummary.activeRecruiters} tài khoản hoạt động · {statsSummary.inactiveRecruiters} chưa duyệt/khóa
+            </p>
+          </div>
+        </div>
+
+        {/* CARD 3: QUẢN TRỊ VIÊN (ADMIN) */}
+        <div
+          onClick={() => setActiveTab('Admin')}
+          className={`p-5 rounded-3xl border transition-all cursor-pointer shadow-sm ${
+            activeTab === 'Admin'
+              ? 'bg-rose-50/90 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 ring-2 ring-rose-500/20'
+              : 'bg-white dark:bg-slate-900 border-gray-200/80 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="w-10 h-10 rounded-2xl bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xl font-bold">
+              🛡️
+            </span>
+            <span className="text-2xl font-black text-rose-600 dark:text-rose-400">{counts.admin}</span>
+          </div>
+          <div className="mt-3">
+            <h3 className="font-extrabold text-sm text-gray-900 dark:text-white">Quản Trị Viên (Admin)</h3>
+            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+              {statsSummary.activeAdmins} tài khoản có toàn quyền quản trị hệ thống
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 2. TABS CHỌN 3 LOẠI NGƯỜI DÙNG & BỘ LỌC TÌM KIẾM ── */}
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-gray-200/80 dark:border-slate-800 shadow-sm space-y-5">
+        
+        {/* Role Tabs Navigation */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 dark:border-slate-800 pb-4">
+          <div className="flex bg-gray-100/80 dark:bg-slate-800 p-1.5 rounded-2xl gap-1.5 border border-gray-200/50 dark:border-slate-700/50">
+            <button
+              onClick={() => setActiveTab('ALL')}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                activeTab === 'ALL'
+                  ? 'bg-white dark:bg-slate-700 text-gray-900 dark:text-white shadow-sm'
+                  : 'text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              Tất cả người dùng ({counts.all})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('Candidate')}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 ${
+                activeTab === 'Candidate'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50'
+              }`}
+            >
+              <span>👤 Ứng Viên ({counts.candidate})</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('Recruiter')}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 ${
+                activeTab === 'Recruiter'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50'
+              }`}
+            >
+              <span>🏢 Nhà Tuyển Dụng ({counts.recruiter})</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('Admin')}
+              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 ${
+                activeTab === 'Admin'
+                  ? 'bg-rose-600 text-white shadow-sm'
+                  : 'text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50'
+              }`}
+            >
+              <span>🛡️ Admin ({counts.admin})</span>
+            </button>
+          </div>
+
+          <span className="text-xs font-semibold text-gray-500 dark:text-slate-400">
+            Hiển thị: <strong className="text-gray-800 dark:text-slate-200">{filteredUsers.length}</strong> / {users.length} tài khoản
+          </span>
+        </div>
+
+        {/* Search Input & Status Filter Dropdown */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          {/* Search Box */}
+          <div className="relative w-full sm:w-96">
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm theo Email hoặc User ID..."
+              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
+            />
+            <svg
+              className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 hover:text-gray-600 dark:text-slate-300"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {/* Status Select Filter */}
+          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <span className="text-xs font-bold text-gray-500 dark:text-slate-400 whitespace-nowrap">Trạng thái:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              className="px-3.5 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-xs font-bold text-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+            >
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="Active">Hoạt động (Active)</option>
+              <option value="Banned">Đã khóa (Banned)</option>
+              <option value="Inactive">Tạm ngưng (Inactive)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* ── 3. USER TABLE ── */}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>User ID</TableHead>
+              <TableHead>Email tài khoản</TableHead>
+              <TableHead>Phân loại vai trò</TableHead>
+              <TableHead>Điều khoản AI</TableHead>
+              <TableHead>Ngày đăng ký</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead className="text-right">Quản lý / Phân quyền</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredUsers.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-8 text-gray-400 dark:text-slate-500 text-xs">
+                  Không tìm thấy người dùng nào phù hợp với bộ lọc.
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredUsers.map((user) => (
+                <TableRow key={user.id}>
+                  <TableCell className="font-mono text-xs text-gray-500 dark:text-slate-400">{user.id}</TableCell>
+                  <TableCell className="font-bold text-gray-900 dark:text-white">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                        {user.email.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="truncate block">{user.email}</span>
+                        {/* Hiển thị cổng được phép nếu đã phân quyền tùy chỉnh */}
+                        {user.allowedPortals && user.allowedPortals.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-0.5">
+                            {user.allowedPortals.map((p) => (
+                              <span key={p} className="text-[9px] px-1.5 py-0.5 rounded-full font-bold bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                {p === 'admin' ? '🛡️ Admin' : p === 'recruiter' ? '🏢 NTD' : '👤 ỨV'}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>{renderRoleBadge(user.role)}</TableCell>
+                  <TableCell>
+                    {user.role === 'Candidate' ? (
+                      user.aiConsent?.accepted ? (
+                        <div className="inline-flex flex-col">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 w-fit">
+                            ✓ Đã đồng ý ({user.aiConsent.policyVersion || 'v3.4'})
+                          </span>
+                          {user.aiConsent.acceptedAt && (
+                            <span className="text-[10px] text-gray-400 mt-0.5">
+                              {formatDate(user.aiConsent.acceptedAt)}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          ✗ Chưa đồng ý
+                        </span>
+                      )
+                    ) : (
+                      <span className="text-xs text-gray-400">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-xs text-gray-500 dark:text-slate-400">{formatDate(user.createdAt)}</TableCell>
+                  <TableCell>{renderStatusBadge(user.status)}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleInspectUser(user)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                        title="Xem toàn bộ thông tin & giấy phép"
+                      >
+                        👁️ Chi tiết
+                      </button>
+                      {user.role !== 'Admin' ? (
+                        <>
+                          {/* Nút phân quyền cổng đăng nhập */}
+                          <button
+                            onClick={() => { setPermUser(user); setIsPermModalOpen(true); }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-950 transition-colors"
+                            title="Phân quyền cổng đăng nhập"
+                          >
+                            🔐 Phân quyền
+                          </button>
+                          <Button
+                            variant={user.status === 'Active' ? 'danger' : 'outline'}
+                            size="sm"
+                            onClick={() => {
+                              setDialogAction('toggle');
+                              handleOpenConfirm(user);
+                            }}
+                          >
+                            {user.status === 'Active' ? 'Khóa tài khoản' : 'Mở khóa'}
+                          </Button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDialogAction('delete');
+                              handleOpenConfirm(user);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-950 transition-colors cursor-pointer"
+                            title="Xóa vĩnh viễn tài khoản"
+                          >
+                            🗑️ Xóa
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-gray-400 dark:text-slate-500 italic">Tài khoản bảo vệ</span>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* CONFIRM LOCK/UNLOCK/DELETE MODAL */}
+      {selectedUser && (
+        <ConfirmDialog
+          isOpen={isDialogOpen}
+          onClose={() => setIsDialogOpen(false)}
+          onConfirm={async () => {
+            if (!selectedUser) return;
+            setIsLoading(true);
+            try {
+              if (dialogAction === 'delete') {
+                await onDeleteUser(selectedUser.id);
+              } else {
+                await onToggleStatus(selectedUser.id);
+              }
+              setIsDialogOpen(false);
+            } finally {
+              setIsLoading(false);
+            }
+          }}
+          isLoading={isLoading}
+          type={dialogAction === 'delete' || selectedUser.status === 'Active' ? 'danger' : 'warning'}
+          title={
+            dialogAction === 'delete'
+              ? 'Xác nhận xóa tài khoản'
+              : selectedUser.status === 'Active'
+              ? 'Xác nhận khóa tài khoản'
+              : 'Xác nhận mở khóa tài khoản'
+          }
+          message={
+            dialogAction === 'delete'
+              ? `Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản "${selectedUser.email}" (${selectedUser.role}) khỏi hệ thống không? Hành động này không thể hoàn tác.`
+              : `Bạn có chắc chắn muốn ${
+                  selectedUser.status === 'Active' ? 'KHÓA' : 'MỞ KHÓA'
+                } tài khoản thuộc vai trò "${selectedUser.role}" (${selectedUser.email}) không?`
+          }
+        />
+      )}
+
+      {/* PERMISSION MODAL */}
+      <PermissionModal
+        user={permUser}
+        isOpen={isPermModalOpen}
+        onClose={() => { setIsPermModalOpen(false); setPermUser(null); }}
+        onSave={onUpdatePermissions}
+      />
+
+      {/* FULL ACCOUNT & LICENSE DETAILS MODAL */}
+      {detailModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+                  Hồ Sơ Chi Tiết &amp; Giấy Phép Tài Khoản
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-slate-400">
+                  Tra cứu toàn bộ thông tin định danh, eKYC/giấy phép kinh doanh và CV lưu trên MongoDB
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 flex items-center justify-center text-gray-500 hover:text-gray-900 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-5 text-xs">
+              {detailLoading ? (
+                <div className="py-12 text-center text-gray-500 font-semibold">Đang tải dữ liệu từ MongoDB...</div>
+              ) : detailError ? (
+                <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 text-rose-700 dark:text-rose-300 font-semibold">
+                  ⚠️ {detailError}
+                </div>
+              ) : userDetails ? (
+                <>
+                  {/* Basic Identity */}
+                  <div className="p-4 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <span className="text-gray-400 block">User ID</span>
+                      <span className="font-mono font-bold text-gray-900 dark:text-white break-all">{userDetails.id}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block">Email</span>
+                      <span className="font-bold text-gray-900 dark:text-white">{userDetails.email}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block">Họ và tên</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">{userDetails.fullName || 'Chưa cập nhật'}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block">Số điện thoại</span>
+                      <span className="font-mono font-semibold text-gray-900 dark:text-white">{userDetails.phone || 'Chưa cập nhật'}</span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block">Vai trò &amp; Trạng thái</span>
+                      <span className="font-bold text-pink-600">
+                        {userDetails.role} · {userDetails.status} · {userDetails.isVerified ? '✓ Đã xác thực' : 'Chưa xác thực'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-400 block">Hoạt động hệ thống</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">
+                        {userDetails.jobsCount ?? 0} tin đăng · {userDetails.applicationsCount ?? 0} đơn ứng tuyển
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Business & License Section (for Recruiter or if any business fields exist) */}
+                  {(userDetails.role === 'Recruiter' || userDetails.companyName || userDetails.taxCode || userDetails.licenseNumber || userDetails.licenseFileUrl) && (
+                    <div className="p-4 rounded-2xl bg-blue-50/50 dark:bg-slate-800/70 border border-blue-100 dark:border-slate-700 space-y-3">
+                      <h4 className="font-extrabold text-sm text-blue-900 dark:text-blue-300">
+                        🏢 Thông tin Doanh nghiệp &amp; Giấy phép Kinh doanh (eKYC)
+                      </h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <span className="text-gray-500 block">Tên doanh nghiệp</span>
+                          <span className="font-bold text-gray-900 dark:text-white">{userDetails.companyName || 'Chưa cập nhật'}</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-500 block">Mã số thuế (MST)</span>
+                          <span className="font-mono font-bold text-gray-900 dark:text-white">{userDetails.taxCode || 'Chưa cập nhật'}</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-500 block">Số giấy phép KD</span>
+                          <span className="font-mono font-bold text-gray-900 dark:text-white">{userDetails.licenseNumber || 'Chưa cập nhật'}</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-500 block">Ngành nghề &amp; Quy mô</span>
+                          <span className="font-semibold text-gray-900 dark:text-white">
+                            {userDetails.industry || '—'} · {userDetails.employeeScale || '—'}
+                          </span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-gray-500 block">Địa chỉ &amp; Website</span>
+                          <span className="font-semibold text-gray-900 dark:text-white">
+                            {userDetails.companyAddress || 'Chưa cập nhật'} {userDetails.website ? `· ${userDetails.website}` : ''}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-blue-100 dark:border-slate-700">
+                        <span className="text-gray-500 font-bold block mb-1.5">Tệp Giấy phép đính kèm:</span>
+                        {userDetails.licenseFileUrl ? (
+                          <div className="space-y-2">
+                            {userDetails.licenseFileUrl.startsWith('data:image') || /\.(png|jpe?g|webp)$/i.test(userDetails.licenseFileUrl) ? (
+                              <img
+                                src={userDetails.licenseFileUrl}
+                                alt="Giấy phép kinh doanh"
+                                className="max-h-60 rounded-xl border border-gray-200 dark:border-slate-700 object-contain bg-white"
+                              />
+                            ) : null}
+                            <a
+                              href={userDetails.licenseFileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download={`giay-phep-${userDetails.taxCode || userDetails.id}`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                            >
+                              📄 Mở / Tải Giấy phép kinh doanh
+                            </a>
+                          </div>
+                        ) : (
+                          <span className="text-amber-600 font-semibold">Chưa tải lên tệp giấy phép kinh doanh.</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Candidate Profile & CV */}
+                  {(userDetails.role === 'Candidate' || userDetails.cv || userDetails.skills) && (
+                    <div className="p-4 rounded-2xl bg-pink-50/40 dark:bg-slate-800/70 border border-pink-100 dark:border-slate-700 space-y-2.5">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <h4 className="font-extrabold text-sm text-pink-900 dark:text-pink-300">
+                          📄 Hồ sơ Ứng viên &amp; CV đính kèm
+                        </h4>
+                        {userDetails.aiConsent?.accepted ? (
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            ✓ Đã đồng ý Điều khoản AI ({userDetails.aiConsent.policyVersion || 'v3.4'})
+                            {userDetails.aiConsent.acceptedAt ? ` · ${new Date(userDetails.aiConsent.acceptedAt).toLocaleString('vi-VN')}` : ''}
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            ✗ Chưa đồng ý Điều khoản AI (không thể dùng AI gợi ý)
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <span className="text-gray-500 block">Chức danh</span>
+                          <span className="font-semibold text-gray-900 dark:text-white">{userDetails.title || '—'}</span>
+                        </div>
+                        <div>
+                          <span className="text-gray-500 block">Khu vực</span>
+                          <span className="font-semibold text-gray-900 dark:text-white">{userDetails.location || '—'}</span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-gray-500 block">Kỹ năng</span>
+                          <span className="font-semibold text-gray-900 dark:text-white">{userDetails.skills || '—'}</span>
+                        </div>
+                      </div>
+                      {userDetails.cv ? (
+                        <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-pink-100 dark:border-slate-700 flex items-center justify-between gap-3">
+                          <div>
+                            <div className="font-bold text-gray-900 dark:text-white">{userDetails.cv.name}</div>
+                            <div className="text-[11px] text-gray-500">
+                              {userDetails.cv.size} · Tải lên: {userDetails.cv.uploadedAt}
+                              {userDetails.aiEvaluation?.cvScore ? ` · AI Score: ${userDetails.aiEvaluation.cvScore}/100` : ''}
+                            </div>
+                          </div>
+                          {userDetails.cv.base64 && (
+                            <a
+                              href={userDetails.cv.base64}
+                              download={userDetails.cv.name}
+                              className="px-3 py-1.5 rounded-lg bg-pink-600 text-white font-bold shrink-0"
+                            >
+                              Tải CV
+                            </a>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-gray-500 block">Ứng viên chưa tải CV lên hệ thống.</span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Permission Audit Logs */}
+                  {userDetails.permissionAuditLogs && userDetails.permissionAuditLogs.length > 0 && (
+                    <div className="p-4 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700 space-y-2">
+                      <h4 className="font-bold text-gray-900 dark:text-white">🛡️ Nhật ký phân quyền gần nhất</h4>
+                      {userDetails.permissionAuditLogs.slice(0, 5).map((log, idx) => (
+                        <div key={idx} className="text-[11px] text-gray-600 dark:text-slate-300">
+                          • Admin <strong>{log.adminId}</strong> cấp cổng [{log.grantedPortals.join(', ') || 'Mặc định'}] lúc{' '}
+                          {new Date(log.timestamp).toLocaleString('vi-VN')}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

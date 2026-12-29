@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+tsconfig.tsbuildinfo
+
+# Environment variables (DO NOT COMMIT SECRETS)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Flutter / Mobile build & IDE artifacts
+mobile_app/.dart_tool/
+mobile_app/build/
+mobile_app/.idea/
+mobile_app/*.iml
+mobile_app/android/.gradle/
+mobile_app/android/local.properties
+
+# Large media & OS files
+demo-tuyen-dung-viet.mp4
+.DS_Store
+Thumbs.db
+*.log
