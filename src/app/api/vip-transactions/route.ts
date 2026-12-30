@@ -8,6 +8,7 @@ import {
 import { VipPaymentMethod, VipTransactionStatus } from '@/lib/db/models/VipTransaction';
 import { pushNotification } from '@/lib/notifications/store';
 import { isPackagePaymentOpen, isPaymentMethodOpen } from '@/lib/recruiter/packages';
+import { sendVatInvoiceEmail } from '@/lib/email/mailer';
 
 export const dynamic = 'force-dynamic';
 
@@ -152,9 +153,36 @@ export async function POST(request: Request) {
       });
     }
 
+    let vatEmailSent = false;
+    const vatInfo = body?.vatInfo && typeof body.vatInfo === 'object' ? body.vatInfo : null;
+    if (transaction.status === 'COMPLETED' && vatInfo?.needVat) {
+      const targetVatEmail = String(vatInfo.email || userEmail).trim();
+      if (targetVatEmail) {
+        try {
+          await sendVatInvoiceEmail({
+            toEmail: targetVatEmail,
+            entityName: String(vatInfo.entityName || transaction.userName || userEmail),
+            taxCode: String(vatInfo.taxCode || 'N/A'),
+            transactionCode: transaction.transactionCode,
+            packageName: transaction.packageName,
+            cycleLabel: transaction.cycleLabel,
+            paymentMethod: transaction.paymentMethod,
+            originalPrice: transaction.originalPrice,
+            deductedFee: transaction.deductedFee,
+            finalPrice: transaction.finalPrice,
+            issuedAt: transaction.createdAt,
+          });
+          vatEmailSent = true;
+        } catch (mailErr) {
+          console.warn('[VIP] Send VAT invoice email failed:', mailErr);
+        }
+      }
+    }
+
     return NextResponse.json({
       success: true,
       dbConnected,
+      vatEmailSent,
       data: transaction,
     });
   } catch {
@@ -168,6 +196,68 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const body = await request.json();
+
+    // Send VAT electronic invoice email for a completed transaction
+    if (body?.action === 'send_vat_invoice') {
+      const transactionCode = String(body?.transactionCode || '').trim();
+      const userEmail = String(body?.userEmail || '').trim().toLowerCase();
+      const vatEmail = String(body?.vatEmail || userEmail).trim();
+      const entityName = String(body?.entityName || '').trim();
+      const taxCode = String(body?.taxCode || '').trim();
+
+      if (!transactionCode || !userEmail || !vatEmail) {
+        return NextResponse.json(
+          { success: false, message: 'Thiếu mã giao dịch hoặc email nhận hóa đơn VAT.' },
+          { status: 400 }
+        );
+      }
+
+      const { transactions } = await listVipTransactions();
+      const target = transactions.find(
+        (t) => t.transactionCode === transactionCode && t.userEmail.toLowerCase() === userEmail
+      );
+
+      if (!target) {
+        return NextResponse.json(
+          { success: false, message: 'Không tìm thấy giao dịch của tài khoản này.' },
+          { status: 404 }
+        );
+      }
+
+      if (target.status !== 'COMPLETED') {
+        return NextResponse.json(
+          { success: false, message: 'Chỉ xuất hóa đơn VAT cho giao dịch đã thanh toán thành công.' },
+          { status: 400 }
+        );
+      }
+
+      await sendVatInvoiceEmail({
+        toEmail: vatEmail,
+        entityName: entityName || target.userName || userEmail,
+        taxCode: taxCode || 'Chưa cập nhật',
+        transactionCode: target.transactionCode,
+        packageName: target.packageName,
+        cycleLabel: target.cycleLabel,
+        paymentMethod: target.paymentMethod,
+        originalPrice: target.originalPrice,
+        deductedFee: target.deductedFee,
+        finalPrice: target.finalPrice,
+        issuedAt: target.createdAt,
+      });
+
+      pushNotification({
+        title: `Đã gửi hóa đơn VAT (${target.transactionCode})`,
+        message: `Hóa đơn điện tử đã được gửi tới ${vatEmail}.`,
+        type: 'system',
+        link: '/goi-vip/kiem-tra',
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Đã xuất và gửi hóa đơn VAT điện tử tới ${vatEmail}.`,
+        sentTo: vatEmail,
+      });
+    }
 
     // User self-cancellation of their own active VIP package
     if (body?.action === 'cancel') {

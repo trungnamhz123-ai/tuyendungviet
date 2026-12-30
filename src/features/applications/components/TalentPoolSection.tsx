@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { ApplicationTable } from './ApplicationTable';
 import { ApplicationItem } from '../data/mockApplications';
 import { APPLICATION_STATUS } from '@/lib/constants/status';
+import { authStorage } from '@/core/storage/auth.storage';
 
 interface TalentPoolCandidate {
   id: string;
@@ -109,18 +110,135 @@ export interface TalentPoolSectionProps {
   applications: ApplicationItem[];
   onStatusChange: (id: string, status: typeof APPLICATION_STATUS[keyof typeof APPLICATION_STATUS]) => void;
   onRefresh: () => void;
+  hasPostedJob?: boolean;
+  onGoToCreateJob?: () => void;
 }
 
 export const TalentPoolSection: React.FC<TalentPoolSectionProps> = ({
   applications,
   onStatusChange,
   onRefresh,
+  hasPostedJob = true,
+  onGoToCreateJob,
 }) => {
   const [viewMode, setViewMode] = useState<'applications' | 'pool'>('applications');
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'ai' | 'frontend' | 'design' | 'backend'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'ready' | 'open' | 'considering'>('all');
   const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
+
+  // Điều kiện mở Talent Pool AI: (1) Đã đăng bài tuyển dụng & (2) Đã đồng ý điều khoản bảo mật NTD
+  const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
+  const [termsCheckedInModal, setTermsCheckedInModal] = useState<boolean>(false);
+  const [showGateModal, setShowGateModal] = useState<boolean>(false);
+  const [savingConsent, setSavingConsent] = useState<boolean>(false);
+  const [gateError, setGateError] = useState<string | null>(null);
+  const [recruiterTerms, setRecruiterTerms] = useState<{
+    policyVersion: string;
+    title: string;
+    contentText: string;
+    checkboxLabel: string;
+    fullDocumentText?: string;
+  }>({
+    policyVersion: 'v1.0',
+    title: 'Điều khoản Tuyển dụng, Bảo vệ Dữ liệu & Sử dụng AI dành cho Nhà tuyển dụng (v1.0)',
+    contentText:
+      '• Cam kết bảo mật hồ sơ ứng viên: Chỉ sử dụng hồ sơ và thông tin liên hệ ứng viên cho đúng mục đích tuyển dụng.\n' +
+      '• Sử dụng AI tìm ứng viên tiềm năng: Kết quả AI chỉ mang tính tham khảo hỗ trợ.',
+    checkboxLabel:
+      'Tôi đại diện hợp pháp cho Nhà tuyển dụng, đã đọc, hiểu và đồng ý toàn bộ Điều khoản tuyển dụng, Chính sách bảo vệ dữ liệu và Cam kết bảo mật hồ sơ ứng viên.',
+  });
+
+  useEffect(() => {
+    const user = authStorage.getUser();
+    let active = true;
+
+    const loadConsentState = async () => {
+      try {
+        const govRes = await fetch('/api/admin/governance', { cache: 'no-store' });
+        const govJson = await govRes.json();
+        const cfg = govJson?.data?.recruiterTermsConfig;
+        if (active && cfg) {
+          setRecruiterTerms({
+            policyVersion: String(cfg.policyVersion || 'v1.0'),
+            title: String(cfg.title || ''),
+            contentText: String(cfg.contentText || ''),
+            checkboxLabel: String(cfg.checkboxLabel || ''),
+            fullDocumentText: String(cfg.fullDocumentText || ''),
+          });
+        }
+
+        if (user?.email) {
+          const profRes = await fetch(`/api/profile?email=${encodeURIComponent(user.email)}`, { cache: 'no-store' });
+          const profJson = await profRes.json();
+          const consent = profJson?.data?.recruiterTermsConsent;
+          const targetVer = String(cfg?.policyVersion || 'v1.0');
+          if (active) {
+            setTermsAccepted(Boolean(consent?.accepted) && String(consent?.policyVersion || '') === targetVer);
+          }
+        }
+      } catch {
+        // Ignore transient errors
+      }
+    };
+
+    loadConsentState();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleOpenTalentPool = () => {
+    if (!hasPostedJob || !termsAccepted) {
+      setGateError(null);
+      setShowGateModal(true);
+      return;
+    }
+    setViewMode('pool');
+  };
+
+  const handleConfirmTermsAndOpenPool = async () => {
+    if (!hasPostedJob) {
+      setGateError('Bạn cần đăng ít nhất 1 bài tuyển dụng trước khi mở Talent Pool AI.');
+      return;
+    }
+    if (!termsCheckedInModal) {
+      setGateError('Vui lòng tick xác nhận đồng ý Điều khoản bảo mật hồ sơ ứng viên.');
+      return;
+    }
+    const user = authStorage.getUser();
+    if (!user?.email) {
+      setGateError('Vui lòng đăng nhập tài khoản Nhà tuyển dụng.');
+      return;
+    }
+    setSavingConsent(true);
+    setGateError(null);
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          recruiterTermsConsent: {
+            accepted: true,
+            policyVersion: recruiterTerms.policyVersion || 'v1.0',
+          },
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json?.success) {
+        setTermsAccepted(true);
+        setShowGateModal(false);
+        setViewMode('pool');
+      } else {
+        setGateError(json?.message || 'Không thể lưu xác nhận điều khoản.');
+      }
+    } catch {
+      setGateError('Lỗi kết nối máy chủ.');
+    } finally {
+      setSavingConsent(false);
+    }
+  };
 
   const filteredPool = useMemo(() => {
     return TALENT_POOL_CANDIDATES.filter((c) => {
@@ -177,8 +295,8 @@ export const TalentPoolSection: React.FC<TalentPoolSectionProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setViewMode(viewMode === 'applications' ? 'pool' : 'applications')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold shadow-sm transition-all"
+            onClick={() => (viewMode === 'applications' ? handleOpenTalentPool() : setViewMode('applications'))}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
           >
             <span>{viewMode === 'applications' ? '✨ Mở Talent Pool' : '📄 Xem Đơn Ứng Tuyển'}</span>
           </button>
@@ -222,8 +340,8 @@ export const TalentPoolSection: React.FC<TalentPoolSectionProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('pool')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+              onClick={handleOpenTalentPool}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                 viewMode === 'pool'
                   ? 'bg-pink-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-pink-600'
@@ -409,6 +527,138 @@ export const TalentPoolSection: React.FC<TalentPoolSectionProps> = ({
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Modal yêu cầu điều kiện mở Talent Pool AI */}
+      {showGateModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-pink-200 dark:border-slate-800 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-pink-100 dark:bg-rose-950/60 text-pink-700 dark:text-pink-300 text-[10px] font-bold uppercase mb-1">
+                  AI Talent Pool · {recruiterTerms.policyVersion}
+                </span>
+                <h3 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">
+                  Điều kiện sử dụng AI tìm ứng viên tiềm năng
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGateModal(false)}
+                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div
+                  className={`p-3.5 rounded-2xl border ${
+                    hasPostedJob
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300'
+                  }`}
+                >
+                  <div className="font-bold">
+                    {hasPostedJob ? '✅ 1. Đã có bài tuyển dụng' : '⚠️ 1. Chưa có bài tuyển dụng'}
+                  </div>
+                  <div className="text-[11px] opacity-85 mt-0.5">
+                    {hasPostedJob
+                      ? 'Doanh nghiệp đã đăng tin tuyển dụng hợp lệ.'
+                      : 'Bắt buộc đăng ít nhất 1 tin tuyển dụng để AI đối chiếu ứng viên.'}
+                  </div>
+                </div>
+
+                <div
+                  className={`p-3.5 rounded-2xl border ${
+                    termsAccepted
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-pink-50 dark:bg-rose-950/30 border-pink-200 dark:border-rose-800/60 text-pink-800 dark:text-pink-300'
+                  }`}
+                >
+                  <div className="font-bold">
+                    {termsAccepted ? '✅ 2. Đã đồng ý điều khoản bảo mật' : '🔒 2. Chưa đồng ý điều khoản bảo mật'}
+                  </div>
+                  <div className="text-[11px] opacity-85 mt-0.5">
+                    {termsAccepted
+                      ? 'Đã xác nhận cam kết bảo mật hồ sơ ứng viên.'
+                      : 'Cần đọc và đồng ý điều khoản bảo mật hồ sơ ứng viên.'}
+                  </div>
+                </div>
+              </div>
+
+              {!hasPostedJob && onGoToCreateJob && (
+                <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-slate-800 border border-amber-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                    Bạn cần đăng ít nhất 1 bài tuyển dụng trước khi mở Talent Pool AI.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowGateModal(false);
+                      onGoToCreateJob();
+                    }}
+                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    📝 Đăng bài tuyển dụng ngay
+                  </button>
+                </div>
+              )}
+
+              {!termsAccepted && (
+                <>
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {recruiterTerms.title}
+                    </div>
+                    <div className="max-h-56 overflow-y-auto rounded-2xl bg-gray-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-800 p-4 text-xs text-gray-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                      {recruiterTerms.fullDocumentText?.trim()
+                        ? recruiterTerms.fullDocumentText
+                        : recruiterTerms.contentText}
+                    </div>
+                  </div>
+
+                  <label className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-pink-50/60 dark:bg-rose-950/20 border border-pink-200/80 dark:border-rose-900/50 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={termsCheckedInModal}
+                      onChange={(e) => setTermsCheckedInModal(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 accent-pink-600 shrink-0 cursor-pointer"
+                    />
+                    <span className="text-xs font-semibold text-gray-800 dark:text-slate-200 leading-relaxed">
+                      {recruiterTerms.checkboxLabel}
+                    </span>
+                  </label>
+                </>
+              )}
+
+              {gateError && (
+                <p className="text-xs font-semibold text-red-600 dark:text-red-400">{gateError}</p>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end gap-3 bg-gray-50/70 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setShowGateModal(false)}
+                className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Đóng
+              </button>
+              {!termsAccepted && (
+                <button
+                  type="button"
+                  disabled={!hasPostedJob || !termsCheckedInModal || savingConsent}
+                  onClick={handleConfirmTermsAndOpenPool}
+                  className="px-5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {savingConsent ? 'Đang xác nhận...' : '✨ Xác nhận & Mở Talent Pool'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

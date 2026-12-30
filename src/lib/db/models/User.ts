@@ -64,8 +64,15 @@ export interface IUserDocument extends Document {
     extractedText?: string;
     isUploaded?: boolean;
   } | null;
-  /** Trạng thái đồng ý Điều khoản & Chính sách sử dụng AI (v3.4) */
+  /** Trạng thái đồng ý Điều khoản & Chính sách sử dụng AI (v3.4) — Dành cho Ứng viên */
   aiConsent?: {
+    accepted: boolean;
+    acceptedAt?: Date | null;
+    revokedAt?: Date | null;
+    policyVersion?: string;
+  } | null;
+  /** Trạng thái đồng ý Điều khoản Tuyển dụng & Bảo mật dữ liệu (v1.0) — Dành cho Nhà tuyển dụng */
+  recruiterTermsConsent?: {
     accepted: boolean;
     acceptedAt?: Date | null;
     revokedAt?: Date | null;
@@ -166,6 +173,15 @@ const UserSchema = new Schema<IUserDocument>(
         policyVersion: { type: String, default: 'v3.4' },
       },
       default: { accepted: false, policyVersion: 'v3.4' },
+    },
+    recruiterTermsConsent: {
+      type: {
+        accepted: { type: Boolean, default: false },
+        acceptedAt: { type: Date, default: null },
+        revokedAt: { type: Date, default: null },
+        policyVersion: { type: String, default: 'v1.0' },
+      },
+      default: { accepted: false, policyVersion: 'v1.0' },
     },
     aiEvaluation: {
       type: {

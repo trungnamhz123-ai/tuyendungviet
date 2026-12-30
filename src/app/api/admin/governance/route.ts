@@ -26,6 +26,8 @@ import {
   updateLiveVoucherConfig,
   getLiveAiTermsConfig,
   updateLiveAiTermsConfig,
+  getLiveRecruiterTermsConfig,
+  updateLiveRecruiterTermsConfig,
 } from '@/lib/recruiter/packages';
 import { GovernanceConfigModel } from '@/lib/db/models/GovernanceConfig';
 import { listChatTickets } from '@/lib/chat/handoffStore';
@@ -111,6 +113,18 @@ export async function GET() {
         fullDocumentText: govDoc.aiTerms.fullDocumentText || undefined,
       });
     }
+    if (govDoc?.recruiterTerms) {
+      updateLiveRecruiterTermsConfig({
+        requireRecruiterConsent: Boolean(govDoc.recruiterTerms.requireRecruiterConsent),
+        policyVersion: govDoc.recruiterTerms.policyVersion || 'v1.0',
+        title: govDoc.recruiterTerms.title || undefined,
+        contentText: govDoc.recruiterTerms.contentText || undefined,
+        checkboxLabel: govDoc.recruiterTerms.checkboxLabel || undefined,
+        documentName: govDoc.recruiterTerms.documentName || undefined,
+        documentUrl: govDoc.recruiterTerms.documentUrl || undefined,
+        fullDocumentText: govDoc.recruiterTerms.fullDocumentText || undefined,
+      });
+    }
   } catch {
     dbConnected = false;
   }
@@ -124,6 +138,22 @@ export async function GET() {
           fullDocumentText: fs.readFileSync(defaultPath, 'utf8'),
           documentName: currentTerms.documentName || 'dieu-khoan-su-dung-va-bao-mat-ai-v3.4.md',
           documentUrl: currentTerms.documentUrl || '/docs/dieu-khoan-su-dung-va-bao-mat-ai-v3.4.md',
+        });
+      }
+    } catch {
+      // Ignore fs error
+    }
+  }
+
+  const currentRecruiterTerms = getLiveRecruiterTermsConfig();
+  if (!currentRecruiterTerms.fullDocumentText) {
+    try {
+      const defaultRecruiterPath = path.join(process.cwd(), 'public', 'docs', 'dieu-khoan-nha-tuyen-dung-v1.0.md');
+      if (fs.existsSync(defaultRecruiterPath)) {
+        updateLiveRecruiterTermsConfig({
+          fullDocumentText: fs.readFileSync(defaultRecruiterPath, 'utf8'),
+          documentName: currentRecruiterTerms.documentName || 'dieu-khoan-nha-tuyen-dung-v1.0.md',
+          documentUrl: currentRecruiterTerms.documentUrl || '/docs/dieu-khoan-nha-tuyen-dung-v1.0.md',
         });
       }
     } catch {
@@ -157,6 +187,7 @@ export async function GET() {
       sessionSecurity: getLiveSessionConfig(),
       voucherConfig: getLiveVoucherConfig(),
       aiTermsConfig: getLiveAiTermsConfig(),
+      recruiterTermsConfig: getLiveRecruiterTermsConfig(),
       auditLogs: globalThis.__GOVERNANCE_AUDIT_LOGS__,
     },
   });
@@ -696,6 +727,88 @@ export async function POST(request: Request) {
         summary: entry.summary,
         auditNote: `Audit Log ${entry.id} đã lưu.`,
         aiTermsConfig: updated,
+        auditLogs: globalThis.__GOVERNANCE_AUDIT_LOGS__,
+      });
+    }
+
+    if (action === 'update_recruiter_terms') {
+      let nextDocUrl = body.documentUrl !== undefined ? String(body.documentUrl) : undefined;
+      const nextDocName = body.documentName !== undefined ? String(body.documentName) : undefined;
+      const nextFullText = body.fullDocumentText !== undefined ? String(body.fullDocumentText) : undefined;
+
+      if (nextDocName && (nextFullText || (nextDocUrl && nextDocUrl.startsWith('data:')))) {
+        try {
+          const docsDir = path.join(process.cwd(), 'public', 'docs');
+          if (!fs.existsSync(docsDir)) fs.mkdirSync(docsDir, { recursive: true });
+          const safeBase = nextDocName.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-');
+          const targetFileName = safeBase || `dieu-khoan-ntd-${Date.now()}.md`;
+          const targetPath = path.join(docsDir, targetFileName);
+          if (nextDocUrl && nextDocUrl.startsWith('data:')) {
+            const base64Part = nextDocUrl.split(',')[1] || '';
+            fs.writeFileSync(targetPath, Buffer.from(base64Part, 'base64'));
+          } else if (nextFullText) {
+            fs.writeFileSync(targetPath, nextFullText, 'utf8');
+          }
+          nextDocUrl = `/docs/${targetFileName}`;
+        } catch (fsErr) {
+          console.warn('[Governance] Could not write uploaded recruiter terms file to public/docs:', fsErr);
+        }
+      }
+
+      const updated = updateLiveRecruiterTermsConfig({
+        requireRecruiterConsent: Boolean(body.requireRecruiterConsent),
+        policyVersion: body.policyVersion !== undefined ? String(body.policyVersion) : undefined,
+        title: body.title !== undefined ? String(body.title) : undefined,
+        contentText: body.contentText !== undefined ? String(body.contentText) : undefined,
+        checkboxLabel: body.checkboxLabel !== undefined ? String(body.checkboxLabel) : undefined,
+        documentName: nextDocName,
+        documentUrl: nextDocUrl,
+        fullDocumentText: nextFullText,
+      });
+
+      try {
+        await dbConnect();
+        await GovernanceConfigModel.findOneAndUpdate(
+          { configKey: 'AI_GOVERNANCE_MAIN' },
+          {
+            $set: {
+              recruiterTerms: {
+                requireRecruiterConsent: updated.requireRecruiterConsent,
+                policyVersion: updated.policyVersion,
+                title: updated.title,
+                contentText: updated.contentText,
+                checkboxLabel: updated.checkboxLabel,
+                documentName: updated.documentName || '',
+                documentUrl: updated.documentUrl || '',
+                fullDocumentText: updated.fullDocumentText || '',
+              },
+              updatedBy: 'ADMIN',
+            },
+          },
+          { upsert: true, new: true }
+        );
+      } catch (err) {
+        console.warn('[Governance] Failed to persist recruiterTerms to MongoDB:', err);
+      }
+
+      const entry: GovernanceAuditEntry = {
+        id: `audit-${Date.now()}`,
+        module: 'Quản lý Điều khoản Nhà tuyển dụng',
+        status: 'SUCCESS',
+        summary: `Cập nhật Điều khoản Nhà tuyển dụng (${updated.policyVersion}): Bắt buộc đồng ý = ${updated.requireRecruiterConsent ? 'BẬT' : 'TẮT'}.`,
+        reason: String(body.reason || 'Admin cập nhật nội dung & trạng thái điều khoản dành cho Nhà tuyển dụng.'),
+        actor: 'ADMIN',
+        createdAt: new Date().toISOString(),
+      };
+      globalThis.__GOVERNANCE_AUDIT_LOGS__!.unshift(entry);
+
+      return NextResponse.json({
+        success: true,
+        module: 'Quản lý Điều khoản Nhà tuyển dụng',
+        status: 'SUCCESS',
+        summary: entry.summary,
+        auditNote: `Audit Log ${entry.id} đã lưu.`,
+        recruiterTermsConfig: updated,
         auditLogs: globalThis.__GOVERNANCE_AUDIT_LOGS__,
       });
     }

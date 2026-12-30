@@ -253,6 +253,14 @@ function ThanhToanContent() {
           deductedFee: deductedFee + voucherDiscount,
           finalPrice: finalAmount,
           paymentMethod: method,
+          vatInfo: needVat
+            ? {
+                needVat: true,
+                entityName: vatCompany.trim(),
+                taxCode: vatTax.trim(),
+                email: vatEmail.trim() || user.email,
+              }
+            : undefined,
           note:
             activeTab === 'card'
               ? `Card (*${cardNumber.replace(/\s+/g, '').slice(-4)})${combinedNote ? ` · ${combinedNote}` : ''}`
@@ -268,7 +276,11 @@ function ThanhToanContent() {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('vip_status_changed'));
       }
-      showToast('Thanh toán thành công! Đang chuyển tới trang Quản Lý VIP...');
+      showToast(
+        json.vatEmailSent
+          ? `Thanh toán thành công! Đã gửi hóa đơn VAT về ${vatEmail.trim() || user.email}.`
+          : 'Thanh toán thành công! Đang chuyển tới trang Quản Lý VIP...'
+      );
       setTimeout(() => {
         router.push('/goi-vip/kiem-tra');
       }, 900);

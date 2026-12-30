@@ -151,10 +151,46 @@ export default function KiemTraGoiVipPage() {
         },
       ];
 
+  const [sendingVatCode, setSendingVatCode] = useState<string | null>(null);
+
   const handleSaveVat = (e: React.FormEvent) => {
     e.preventDefault();
     setEditingVat(false);
     showToast('Đã lưu thông tin xuất hóa đơn VAT điện tử.');
+  };
+
+  const handleSendVatEmail = async (tx: VipTransactionRecord) => {
+    if (!user?.email) return;
+    const targetEmail = (vatInfo.email || user.email).trim();
+    if (!targetEmail) {
+      showToast('Vui lòng cập nhật Email nhận hóa đơn VAT trước khi gửi.');
+      return;
+    }
+    setSendingVatCode(tx.transactionCode);
+    try {
+      const res = await fetch('/api/vip-transactions', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_vat_invoice',
+          transactionCode: tx.transactionCode,
+          userEmail: user.email,
+          vatEmail: targetEmail,
+          entityName: vatInfo.entityName,
+          taxCode: vatInfo.taxCode,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        showToast(json?.message || 'Không thể gửi email hóa đơn VAT.');
+        return;
+      }
+      showToast(`Đã xuất & gửi hóa đơn VAT về ${targetEmail}!`);
+    } catch {
+      showToast('Lỗi kết nối khi gửi email hóa đơn VAT.');
+    } finally {
+      setSendingVatCode(null);
+    }
   };
 
   const handlePrintInvoice = (tx: VipTransactionRecord) => {
@@ -743,14 +779,27 @@ export default function KiemTraGoiVipPage() {
                             )}
                           </td>
                           <td className="py-4 px-6 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handlePrintInvoice(tx)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-[#262a33] border border-gray-200 dark:border-[#5b4041]/40 hover:border-[#b10e6b] text-xs font-bold cursor-pointer"
-                            >
-                              <span>⬇</span>
-                              <span>Tải PDF</span>
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-2">
+                              {tx.status === 'COMPLETED' && (
+                                <button
+                                  type="button"
+                                  disabled={sendingVatCode === tx.transactionCode}
+                                  onClick={() => handleSendVatEmail(tx)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-pink-50 dark:bg-[#262a33] border border-pink-200 dark:border-[#ffb2b7]/40 text-[#b10e6b] dark:text-[#ffb2b7] hover:bg-pink-100 text-xs font-bold cursor-pointer disabled:opacity-50"
+                                >
+                                  <span>📧</span>
+                                  <span>{sendingVatCode === tx.transactionCode ? 'Đang gửi...' : 'Gửi VAT'}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handlePrintInvoice(tx)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-[#262a33] border border-gray-200 dark:border-[#5b4041]/40 hover:border-[#b10e6b] text-xs font-bold cursor-pointer"
+                              >
+                                <span>⬇</span>
+                                <span>Tải PDF</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}

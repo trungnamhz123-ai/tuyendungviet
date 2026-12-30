@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React from 'react';
 import Link from 'next/link';
@@ -137,6 +137,15 @@ export const FooterLinksSection: React.FC = () => {
             <li>
               <Link href="/lien-he#faq" className="hover:text-pink-600 dark:hover:text-pink-400 transition-colors">
                 Câu hỏi thường gặp (FAQ)
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/dieu-khoan"
+                className="hover:text-pink-600 dark:hover:text-pink-400 transition-colors flex items-center gap-1.5"
+              >
+                <span>📜</span>
+                <span>Điều khoản sử dụng &amp; Bảo mật AI</span>
               </Link>
             </li>
           </ul>

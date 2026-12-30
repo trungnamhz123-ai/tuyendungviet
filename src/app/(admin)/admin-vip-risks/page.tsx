@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { VipStatsSummary, VipTransactionRecord } from '@/lib/vip/transactionsStore';
+import { exportToExcel } from '@/lib/export/excelExport';
 
 export default function AdminVipRisksPage() {
   const [transactions, setTransactions] = useState<VipTransactionRecord[]>([]);
@@ -64,6 +65,50 @@ export default function AdminVipRisksPage() {
     });
   }, [transactions, filterMode]);
 
+  const handleExportRisksExcel = () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    exportToExcel(`bao-cao-rui-ro-giao-dich-${dateStamp}.xls`, [
+      {
+        name: 'Tong_quan_rui_ro',
+        headers: ['Chỉ số cảnh báo', 'Giá trị'],
+        rows: [
+          ['Giao dịch lỗi / thất bại', stats?.failedCount || 0],
+          ['Giá trị giao dịch lỗi (VNĐ)', stats?.failedAmount || 0],
+          ['Cảnh báo rủi ro cao', stats?.highRiskCount || 0],
+          ['Cảnh báo rủi ro trung bình', stats?.mediumRiskCount || 0],
+          ['Số dòng đang lọc', filtered.length],
+        ],
+      },
+      {
+        name: 'Danh_sach_canh_bao',
+        headers: [
+          'Mã giao dịch',
+          'Email',
+          'Gói VIP',
+          'Số tiền (VNĐ)',
+          'Phương thức',
+          'Trạng thái',
+          'Mức rủi ro',
+          'Điểm rủi ro',
+          'Thời gian',
+        ],
+        rows: filtered.map((tx) => [
+          tx.transactionCode,
+          tx.userEmail,
+          tx.packageName,
+          tx.finalPrice,
+          tx.paymentMethod,
+          tx.status,
+          tx.riskLevel || 'LOW',
+          tx.riskScore ?? 0,
+          tx.createdAt ? new Date(tx.createdAt).toLocaleString('vi-VN') : '',
+        ]),
+      },
+    ]);
+    setToast('Đã xuất báo cáo rủi ro giao dịch Excel (.xls)');
+    setTimeout(() => setToast(null), 3000);
+  };
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-10">
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-gray-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -78,13 +123,22 @@ export default function AdminVipRisksPage() {
             Nạp VIP thông thường được kích hoạt tự động 100%; trang này tập trung giám sát cảnh báo rủi ro AI và các giao dịch lỗi/thất bại.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={loadData}
-          className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer self-start"
-        >
-          ↻ Quét lại rủi ro
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={handleExportRisksExcel}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+          >
+            📥 Xuất Excel
+          </button>
+          <button
+            type="button"
+            onClick={loadData}
+            className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer"
+          >
+            ↻ Quét lại rủi ro
+          </button>
+        </div>
       </div>
 
       {toast && (

@@ -10,6 +10,7 @@ import { useApplications } from '@/features/applications/hooks/useApplications';
 import { JobTable } from '@/features/jobs/components/JobTable';
 import { JobForm } from '@/features/jobs/components/JobForm';
 import { TalentPoolSection } from '@/features/applications/components/TalentPoolSection';
+import { exportToExcel } from '@/lib/export/excelExport';
 import { ThemeToggle, BrandLogo } from '@/components/common';
 
 const ACTIVE_ROLE_KEY = 'active_role';
@@ -977,7 +978,42 @@ function TuyenDungContent() {
                 <p className="text-xs text-gray-500 mt-1 font-medium dark:text-slate-400">Danh sách các tin tuyển dụng đang hoạt động, chỉnh sửa, gỡ bài hoặc mở/đóng nhận hồ sơ</p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dateStamp = new Date().toISOString().slice(0, 10);
+                    const totalApps =
+                      recruiterApps.length ||
+                      recruiterJobs.reduce((acc, cur) => acc + (cur.applicationsCount || 0), 0);
+                    exportToExcel(`thong-ke-tuyen-dung-${dateStamp}.xls`, [
+                      {
+                        name: 'Tong_quan_tin_dang',
+                        headers: ['Chỉ số Nhà tuyển dụng', 'Giá trị'],
+                        rows: [
+                          ['Tổng tin đã đăng', recruiterJobs.length],
+                          ['Đang mở nhận CV', recruiterJobs.filter((j) => j.status === 'Open').length],
+                          ['Tạm đóng', recruiterJobs.filter((j) => j.status === 'Closed').length],
+                          ['Tổng lượt hồ sơ nộp', totalApps],
+                        ],
+                      },
+                      {
+                        name: 'Danh_sach_tin_dang',
+                        headers: ['Tiêu đề', 'Địa điểm', 'Mức lương', 'Trạng thái', 'Số lượt ứng tuyển'],
+                        rows: recruiterJobs.map((j) => [
+                          j.title,
+                          j.location,
+                          j.salary,
+                          j.status,
+                          j.applicationsCount || 0,
+                        ]),
+                      },
+                    ]);
+                  }}
+                  className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  📥 Xuất Excel
+                </button>
                 <button
                   onClick={fetchJobs}
                   className="px-3.5 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 dark:text-slate-200"
@@ -1065,6 +1101,8 @@ function TuyenDungContent() {
             applications={recruiterApps}
             onStatusChange={updateAppStatus}
             onRefresh={fetchApplications}
+            hasPostedJob={recruiterJobs.length > 0}
+            onGoToCreateJob={() => handleTabChange('create')}
           />
         )}
 

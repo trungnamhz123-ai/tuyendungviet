@@ -49,7 +49,7 @@ export default function AdminGovernancePage() {
   const [customSystemPromptNote, setCustomSystemPromptNote] = useState('');
   const [configReason, setConfigReason] = useState('');
 
-  // AI Terms & Privacy Consent Management state
+  // AI Terms & Privacy Consent Management state (Dành cho Ứng viên)
   const [requireAiConsent, setRequireAiConsent] = useState(true);
   const [policyVersion, setPolicyVersion] = useState('v3.4');
   const [termsTitle, setTermsTitle] = useState('Điều khoản Sử dụng AI & Bảo vệ Dữ liệu Cá nhân (v3.4)');
@@ -61,6 +61,21 @@ export default function AdminGovernancePage() {
   const [showTermsPreviewModal, setShowTermsPreviewModal] = useState(false);
   const [termsReason, setTermsReason] = useState('');
   const [savingTerms, setSavingTerms] = useState(false);
+
+  // Recruiter Terms & Privacy Consent Management state (Dành cho Nhà tuyển dụng)
+  const [requireRecruiterConsent, setRequireRecruiterConsent] = useState(true);
+  const [recruiterPolicyVersion, setRecruiterPolicyVersion] = useState('v1.0');
+  const [recruiterTermsTitle, setRecruiterTermsTitle] = useState(
+    'Điều khoản Tuyển dụng, Bảo vệ Dữ liệu & Sử dụng AI dành cho Nhà tuyển dụng (v1.0)'
+  );
+  const [recruiterTermsContentText, setRecruiterTermsContentText] = useState('');
+  const [recruiterTermsCheckboxLabel, setRecruiterTermsCheckboxLabel] = useState('');
+  const [recruiterTermsDocName, setRecruiterTermsDocName] = useState('');
+  const [recruiterTermsDocUrl, setRecruiterTermsDocUrl] = useState('');
+  const [recruiterTermsFullText, setRecruiterTermsFullText] = useState('');
+  const [showRecruiterTermsPreviewModal, setShowRecruiterTermsPreviewModal] = useState(false);
+  const [recruiterTermsReason, setRecruiterTermsReason] = useState('');
+  const [savingRecruiterTerms, setSavingRecruiterTerms] = useState(false);
 
   // Session Retimer & Remember Me config
   const [enableAutoLogout, setEnableAutoLogout] = useState(true);
@@ -122,6 +137,16 @@ export default function AdminGovernancePage() {
           setTermsDocName(String(json.data.aiTermsConfig.documentName || ''));
           setTermsDocUrl(String(json.data.aiTermsConfig.documentUrl || ''));
           setTermsFullText(String(json.data.aiTermsConfig.fullDocumentText || ''));
+        }
+        if (json.data.recruiterTermsConfig) {
+          setRequireRecruiterConsent(Boolean(json.data.recruiterTermsConfig.requireRecruiterConsent ?? true));
+          setRecruiterPolicyVersion(String(json.data.recruiterTermsConfig.policyVersion || 'v1.0'));
+          setRecruiterTermsTitle(String(json.data.recruiterTermsConfig.title || ''));
+          setRecruiterTermsContentText(String(json.data.recruiterTermsConfig.contentText || ''));
+          setRecruiterTermsCheckboxLabel(String(json.data.recruiterTermsConfig.checkboxLabel || ''));
+          setRecruiterTermsDocName(String(json.data.recruiterTermsConfig.documentName || ''));
+          setRecruiterTermsDocUrl(String(json.data.recruiterTermsConfig.documentUrl || ''));
+          setRecruiterTermsFullText(String(json.data.recruiterTermsConfig.fullDocumentText || ''));
         }
         if (json.data.aiRankingConfig) {
           const cfg = json.data.aiRankingConfig as AiGovernanceConfig;
@@ -359,6 +384,121 @@ export default function AdminGovernancePage() {
       if (json.success) setTermsReason('');
     } finally {
       setSavingTerms(false);
+    }
+  };
+
+  const handleUploadRecruiterTermsFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSavingRecruiterTerms(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Không thể đọc file'));
+        reader.readAsDataURL(file);
+      });
+
+      const isTextLike = /\.(md|txt|csv|json)$/i.test(file.name) || file.type.startsWith('text/');
+      let nextFullText = recruiterTermsFullText;
+      if (isTextLike) {
+        nextFullText = await file.text();
+      } else {
+        nextFullText = `Tệp điều khoản đính kèm: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB).`;
+      }
+
+      const verMatch = (file.name + ' ' + nextFullText).match(/v\d+(?:\.\d+)?/i);
+      const nextVersion = verMatch ? verMatch[0].toLowerCase() : recruiterPolicyVersion;
+      const headingLine = isTextLike
+        ? nextFullText
+            .split(/\r?\n/)
+            .map((l) => l.replace(/^#+\s*/, '').trim())
+            .find((l) => l.length > 8 && l.length <= 160)
+        : undefined;
+      const nextTitle = headingLine || recruiterTermsTitle;
+
+      const bulletLines = isTextLike
+        ? nextFullText
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter((l) => /^[-*•]\s+/.test(l) || /^\d+\.\s+/.test(l))
+            .map((l) => '• ' + l.replace(/^([-*•]|\d+\.)\s+/, '').replace(/\*\*/g, ''))
+            .filter((l) => l.length > 10)
+            .slice(0, 4)
+        : [];
+      const nextSummary = bulletLines.length > 0 ? bulletLines.join('\n') : recruiterTermsContentText;
+
+      setRecruiterTermsDocName(file.name);
+      setRecruiterTermsDocUrl(dataUrl);
+      setRecruiterTermsFullText(nextFullText);
+      setRecruiterPolicyVersion(nextVersion);
+      setRecruiterTermsTitle(nextTitle);
+      setRecruiterTermsContentText(nextSummary);
+
+      const res = await fetch('/api/admin/governance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_recruiter_terms',
+          requireRecruiterConsent,
+          policyVersion: nextVersion,
+          title: nextTitle,
+          contentText: nextSummary,
+          checkboxLabel: recruiterTermsCheckboxLabel,
+          documentName: file.name,
+          documentUrl: dataUrl,
+          fullDocumentText: nextFullText,
+          reason: `Tải lên và cập nhật file điều khoản Nhà tuyển dụng mới: ${file.name} (${nextVersion})`,
+        }),
+      });
+      const json = await res.json();
+      if (json?.recruiterTermsConfig) {
+        setRecruiterTermsDocUrl(String(json.recruiterTermsConfig.documentUrl || dataUrl));
+      }
+      if (json?.auditLogs) setAuditLogs(json.auditLogs);
+      setReportOutput({
+        module: json.module || 'Quản lý Điều khoản Nhà tuyển dụng',
+        status: json.status || (json.success ? 'SUCCESS' : 'BLOCKED'),
+        summary: `Đã tải lên "${file.name}" cho cổng Nhà tuyển dụng và lưu lên hệ thống.`,
+        auditNote: json.auditNote || '',
+      });
+    } finally {
+      setSavingRecruiterTerms(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSaveRecruiterTerms = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingRecruiterTerms(true);
+    try {
+      const res = await fetch('/api/admin/governance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_recruiter_terms',
+          requireRecruiterConsent,
+          policyVersion: recruiterPolicyVersion,
+          title: recruiterTermsTitle,
+          contentText: recruiterTermsContentText,
+          checkboxLabel: recruiterTermsCheckboxLabel,
+          documentName: recruiterTermsDocName,
+          documentUrl: recruiterTermsDocUrl,
+          fullDocumentText: recruiterTermsFullText,
+          reason: recruiterTermsReason || 'Admin cập nhật điều khoản dành cho Nhà tuyển dụng.',
+        }),
+      });
+      const json = await res.json();
+      setReportOutput({
+        module: json.module || 'Quản lý Điều khoản Nhà tuyển dụng',
+        status: json.status || (json.success ? 'SUCCESS' : 'BLOCKED'),
+        summary: json.summary,
+        auditNote: json.auditNote || '',
+      });
+      if (json.auditLogs) setAuditLogs(json.auditLogs);
+      if (json.success) setRecruiterTermsReason('');
+    } finally {
+      setSavingRecruiterTerms(false);
     }
   };
 
@@ -990,10 +1130,10 @@ export default function AdminGovernancePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-              <span>🛡️</span> Quản Lý Điều Khoản Sử Dụng AI &amp; Bảo Vệ Dữ Liệu
+              <span>🛡️</span> Quản Lý Điều Khoản Sử Dụng AI &amp; Bảo Vệ Dữ Liệu (Dành cho Ứng viên)
             </h2>
             <p className="text-xs text-gray-500 dark:text-slate-400">
-              Điều chỉnh nội dung, phiên bản và quy tắc bắt buộc ứng viên phải đồng ý điều khoản trước khi dùng AI quét CV &amp; gợi ý việc làm (đồng bộ Web &amp; Mobile).
+              Áp dụng riêng cho Cổng Ứng viên (Web &amp; Mobile). Bắt buộc ứng viên đồng ý trước khi dùng AI quét CV &amp; gợi ý việc làm.
             </p>
           </div>
           <button
@@ -1130,6 +1270,160 @@ export default function AdminGovernancePage() {
             value={termsReason}
             onChange={(e) => setTermsReason(e.target.value)}
             placeholder="VD: Cập nhật chính sách bảo vệ dữ liệu cá nhân theo Nghị định 356/2025/NĐ-CP..."
+            className="w-full px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700"
+          />
+        </div>
+      </form>
+
+      {/* Quản lý Điều khoản Tuyển dụng & Bảo mật Dữ liệu (Dành riêng cho Nhà tuyển dụng) */}
+      <form
+        onSubmit={handleSaveRecruiterTerms}
+        className="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200/80 dark:border-slate-800 p-6 shadow-xs space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+              <span>🏢</span> Quản Lý Điều Khoản Tuyển Dụng &amp; Bảo Mật Dữ Liệu (Dành cho Nhà tuyển dụng)
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-slate-400">
+              Áp dụng riêng cho Cổng Nhà Tuyển Dụng (tách biệt hoàn toàn với điều khoản Ứng viên). Bắt buộc doanh nghiệp đồng ý khi đăng ký và truy cập Cổng Nhà Tuyển Dụng.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={savingRecruiterTerms}
+            className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            {savingRecruiterTerms ? 'Đang lưu...' : '💾 Lưu Điều khoản NTD'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <label className="md:col-span-2 p-4 rounded-xl bg-indigo-50/50 dark:bg-slate-800/70 border border-indigo-100 dark:border-slate-700 flex items-center gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={requireRecruiterConsent}
+              onChange={(e) => setRequireRecruiterConsent(e.target.checked)}
+              className="w-4 h-4 accent-indigo-600"
+            />
+            <div>
+              <div className="font-bold text-gray-900 dark:text-white">
+                Bắt buộc Nhà tuyển dụng đồng ý điều khoản khi đăng ký &amp; sử dụng Cổng NTD
+              </div>
+              <div className="text-[11px] text-gray-500 dark:text-slate-400">
+                Nếu bật, Nhà tuyển dụng phải xác nhận điều khoản doanh nghiệp trước khi hoàn tất đăng ký hoặc thao tác trên Cổng Nhà Tuyển Dụng.
+              </div>
+            </div>
+          </label>
+
+          <div className="p-4 rounded-xl bg-indigo-50/50 dark:bg-slate-800/70 border border-indigo-100 dark:border-slate-700">
+            <label className="block font-bold text-gray-900 dark:text-white mb-1.5">
+              Phiên bản văn bản (NTD)
+            </label>
+            <input
+              type="text"
+              value={recruiterPolicyVersion}
+              onChange={(e) => setRecruiterPolicyVersion(e.target.value)}
+              placeholder="v1.0"
+              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-600 font-mono font-bold text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div>
+            <label className="block font-bold text-gray-700 dark:text-slate-300 mb-1.5">
+              Tiêu đề Điều khoản Nhà tuyển dụng
+            </label>
+            <input
+              type="text"
+              value={recruiterTermsTitle}
+              onChange={(e) => setRecruiterTermsTitle(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-gray-700 dark:text-slate-300 mb-1.5">
+              Nhãn Checkbox xác nhận của Nhà tuyển dụng
+            </label>
+            <input
+              type="text"
+              value={recruiterTermsCheckboxLabel}
+              onChange={(e) => setRecruiterTermsCheckboxLabel(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700"
+            />
+          </div>
+        </div>
+
+        <div className="text-xs">
+          <label className="block font-bold text-gray-700 dark:text-slate-300 mb-1.5">
+            Nội dung tóm tắt hiển thị cho Nhà tuyển dụng (mỗi gạch đầu dòng 1 dòng)
+          </label>
+          <textarea
+            rows={4}
+            value={recruiterTermsContentText}
+            onChange={(e) => setRecruiterTermsContentText(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 leading-relaxed"
+          />
+        </div>
+
+        <div className="text-xs">
+          <label className="block font-bold text-gray-700 dark:text-slate-300 mb-1.5">
+            Toàn văn Điều khoản Nhà tuyển dụng (hiển thị trực tiếp khi NTD đọc để xác nhận)
+          </label>
+          <textarea
+            rows={6}
+            value={recruiterTermsFullText}
+            onChange={(e) => setRecruiterTermsFullText(e.target.value)}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 leading-relaxed font-mono text-[11px]"
+          />
+        </div>
+
+        <div className="text-xs">
+          <label className="block font-bold text-gray-700 dark:text-slate-300 mb-1.5">
+            Tệp điều khoản đính kèm (.md, .txt, .pdf, .docx) &amp; Xem trước
+          </label>
+          <div className="p-4 rounded-xl bg-indigo-50/40 dark:bg-slate-800/70 border border-indigo-200/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="font-bold text-gray-900 dark:text-white truncate">
+                📄 {recruiterTermsDocName || 'Chưa đính kèm tệp điều khoản NTD'}
+              </div>
+              <div className="text-[11px] text-gray-500 dark:text-slate-400">
+                {recruiterTermsFullText
+                  ? `Đã nạp nội dung toàn văn (${recruiterTermsFullText.length.toLocaleString('vi-VN')} ký tự)`
+                  : 'Tải lên tệp .md / .txt / .pdf / .docx để cập nhật nhanh điều khoản Nhà tuyển dụng'}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowRecruiterTermsPreviewModal(true)}
+                className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-600 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-50 cursor-pointer"
+              >
+                👁️ Xem điều khoản NTD đang có
+              </button>
+              <label className="cursor-pointer px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold inline-flex items-center gap-1.5">
+                <span>📤 Tải file điều khoản NTD</span>
+                <input
+                  type="file"
+                  accept=".md,.txt,.pdf,.doc,.docx"
+                  onChange={handleUploadRecruiterTermsFile}
+                  className="hidden"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div className="text-xs">
+          <label className="block font-bold text-gray-700 dark:text-slate-300 mb-1.5">
+            Lý do điều chỉnh (ghi vào Audit Log)
+          </label>
+          <input
+            type="text"
+            value={recruiterTermsReason}
+            onChange={(e) => setRecruiterTermsReason(e.target.value)}
+            placeholder="VD: Cập nhật cam kết bảo mật hồ sơ ứng viên cho Nhà tuyển dụng..."
             className="w-full px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700"
           />
         </div>
@@ -1347,6 +1641,43 @@ export default function AdminGovernancePage() {
               <button
                 type="button"
                 onClick={() => setShowTermsPreviewModal(false)}
+                className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PREVIEW CURRENT RECRUITER TERMS MODAL */}
+      {showRecruiterTermsPreviewModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-indigo-200 dark:border-slate-800 max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+                  {recruiterTermsTitle || 'Điều khoản Tuyển dụng & Bảo mật Dữ liệu (Nhà tuyển dụng)'}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Phiên bản: {recruiterPolicyVersion} · {recruiterTermsDocName || 'Nội dung cấu hình trực tiếp'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRecruiterTermsPreviewModal(false)}
+                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-gray-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+              {recruiterTermsFullText || recruiterTermsContentText || 'Chưa có nội dung điều khoản Nhà tuyển dụng.'}
+            </div>
+            <div className="px-6 py-3.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end gap-3 bg-gray-50/70 dark:bg-slate-800/60">
+              <button
+                type="button"
+                onClick={() => setShowRecruiterTermsPreviewModal(false)}
                 className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
               >
                 Đóng

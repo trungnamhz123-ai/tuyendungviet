@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       representativeName,
       companyAddress,
       website,
+      recruiterTermsConsent,
     } = body;
 
     // Basic Validation
@@ -79,6 +80,16 @@ export async function POST(request: Request) {
       isVerified: false,
       otpCode: generatedOtp,
       otpExpiresAt,
+      ...(recruiterTermsConsent && typeof recruiterTermsConsent === 'object'
+        ? {
+            recruiterTermsConsent: {
+              accepted: Boolean(recruiterTermsConsent.accepted),
+              acceptedAt: recruiterTermsConsent.accepted ? new Date() : null,
+              revokedAt: recruiterTermsConsent.accepted ? null : new Date(),
+              policyVersion: String(recruiterTermsConsent.policyVersion || 'v1.0'),
+            },
+          }
+        : {}),
     };
 
     if (user) {

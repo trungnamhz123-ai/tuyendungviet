@@ -25,6 +25,84 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+export async function sendVatInvoiceEmail(params: {
+  toEmail: string;
+  entityName: string;
+  taxCode: string;
+  transactionCode: string;
+  packageName: string;
+  cycleLabel: string;
+  paymentMethod: string;
+  originalPrice: number;
+  deductedFee: number;
+  finalPrice: number;
+  issuedAt?: string;
+}) {
+  const fromEmail = process.env.GMAIL_USER?.trim() || 'noreply@tuyendungviet.vn';
+  const transporter = createTransporter();
+  const safeEntity = escapeHtml(params.entityName || 'Quý khách hàng');
+  const safeTax = escapeHtml(params.taxCode || 'N/A');
+  const safeCode = escapeHtml(params.transactionCode);
+  const safePkg = escapeHtml(params.packageName);
+  const safeCycle = escapeHtml(params.cycleLabel || '30 ngày');
+  const safeMethod = escapeHtml((params.paymentMethod || 'VIETQR').toUpperCase());
+  const issuedDate = params.issuedAt
+    ? new Date(params.issuedAt).toLocaleString('vi-VN')
+    : new Date().toLocaleString('vi-VN');
+  const invoiceNo = `INV-${safeCode}`;
+  const preVat = Math.round(params.finalPrice / 1.1);
+  const vatAmount = Math.max(0, params.finalPrice - preVat);
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html lang="vi">
+<head><meta charset="utf-8" /></head>
+<body style="margin:0;padding:24px 12px;background:#f8fafc;font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:600px;background:#ffffff;border-radius:20px;border:1px solid #e2e8f0;overflow:hidden;">
+        <tr>
+          <td style="background:#e11d48;padding:26px 28px;color:#ffffff;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:0.9;">HÓA ĐƠN GIÁ TRỊ GIA TĂNG ĐIỆN TỬ (VAT)</div>
+            <h1 style="margin:6px 0 0;font-size:22px;font-weight:800;">Tuyển Dụng Việt Platform</h1>
+            <div style="margin-top:4px;font-size:12px;opacity:0.9;">Số hóa đơn: <strong>${invoiceNo}</strong> · Ngày lập: ${issuedDate}</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:26px 28px;">
+            <p style="margin:0 0 14px;font-size:14px;">Kính gửi <strong>${safeEntity}</strong>,</p>
+            <p style="margin:0 0 18px;font-size:13px;color:#475569;line-height:1.6;">
+              Hệ thống Tuyển Dụng Việt xin gửi thông tin hóa đơn điện tử VAT cho giao dịch gói dịch vụ VIP của Quý khách:
+            </p>
+            <table width="100%" cellspacing="0" cellpadding="8" style="border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:13px;">
+              <tr><td style="color:#64748b;border-bottom:1px solid #e2e8f0;">Đơn vị / Cá nhân</td><td align="right" style="font-weight:700;border-bottom:1px solid #e2e8f0;">${safeEntity}</td></tr>
+              <tr><td style="color:#64748b;border-bottom:1px solid #e2e8f0;">Mã số thuế (MST)</td><td align="right" style="font-family:monospace;font-weight:700;border-bottom:1px solid #e2e8f0;">${safeTax}</td></tr>
+              <tr><td style="color:#64748b;border-bottom:1px solid #e2e8f0;">Mã giao dịch</td><td align="right" style="font-family:monospace;font-weight:700;border-bottom:1px solid #e2e8f0;">${safeCode}</td></tr>
+              <tr><td style="color:#64748b;border-bottom:1px solid #e2e8f0;">Gói dịch vụ</td><td align="right" style="font-weight:700;border-bottom:1px solid #e2e8f0;">${safePkg} (${safeCycle})</td></tr>
+              <tr><td style="color:#64748b;border-bottom:1px solid #e2e8f0;">Phương thức</td><td align="right" style="font-weight:700;border-bottom:1px solid #e2e8f0;">${safeMethod}</td></tr>
+              <tr><td style="color:#64748b;border-bottom:1px solid #e2e8f0;">Tiền hàng trước thuế</td><td align="right" style="border-bottom:1px solid #e2e8f0;">${preVat.toLocaleString('vi-VN')}đ</td></tr>
+              <tr><td style="color:#64748b;border-bottom:1px solid #e2e8f0;">Thuế GTGT (10%)</td><td align="right" style="border-bottom:1px solid #e2e8f0;">${vatAmount.toLocaleString('vi-VN')}đ</td></tr>
+              <tr><td style="font-weight:800;color:#0f172a;">Tổng thanh toán</td><td align="right" style="font-weight:800;font-size:16px;color:#e11d48;">${params.finalPrice.toLocaleString('vi-VN')}đ</td></tr>
+            </table>
+            <p style="margin:20px 0 0;font-size:12px;color:#64748b;">
+              Đây là email xác nhận xuất hóa đơn VAT điện tử tự động từ hệ thống Tuyển Dụng Việt.
+            </p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  await transporter.sendMail({
+    from: `"Tuyển Dụng Việt Billing" <${fromEmail}>`,
+    to: params.toEmail,
+    subject: `[Tuyển Dụng Việt] Hóa đơn VAT điện tử ${invoiceNo} - ${params.packageName}`,
+    html: htmlContent,
+  });
+}
+
 export async function sendOtpEmail(toEmail: string, otpCode: string, companyName?: string) {
   const fromEmail = process.env.GMAIL_USER?.trim() || 'noreply@tuyendungviet.vn';
   const transporter = createTransporter();

@@ -119,16 +119,18 @@ class _AiMatchingScreenState extends State<AiMatchingScreen> {
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  _termsContent,
-                  style: const TextStyle(fontSize: 12, height: 1.45),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _showCurrentTermsDialog,
-                    icon: const Icon(Icons.article_outlined, size: 16),
-                    label: const Text('Xem toàn văn điều khoản đang có', style: TextStyle(fontSize: 12)),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 240),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      _termsFullText.isNotEmpty ? _termsFullText : _termsContent,
+                      style: const TextStyle(fontSize: 12, height: 1.45),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),

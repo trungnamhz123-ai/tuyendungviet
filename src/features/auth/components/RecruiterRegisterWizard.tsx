@@ -51,7 +51,24 @@ export function RecruiterRegisterWizard({ onSuccess, compact = false }: Recruite
   const otpInputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [countdown, setCountdown] = useState<number>(60);
   const [canResend, setCanResend] = useState<boolean>(false);
-  const [termsAccepted, setTermsAccepted] = useState<boolean>(true);
+  const [termsAccepted, setTermsAccepted] = useState<boolean>(false);
+  const [recruiterTerms, setRecruiterTerms] = useState<{
+    requireRecruiterConsent: boolean;
+    policyVersion: string;
+    title: string;
+    contentText: string;
+    checkboxLabel: string;
+    fullDocumentText?: string;
+  }>({
+    requireRecruiterConsent: true,
+    policyVersion: 'v1.0',
+    title: 'Điều khoản Tuyển dụng, Bảo vệ Dữ liệu & Sử dụng AI dành cho Nhà tuyển dụng (v1.0)',
+    contentText:
+      '• Tư cách & Xác thực doanh nghiệp: Nhà tuyển dụng cam kết cung cấp thông tin pháp lý (MST, ĐKKD, người đại diện) trung thực.\n' +
+      '• Cam kết bảo mật hồ sơ ứng viên: Chỉ sử dụng hồ sơ cho đúng mục đích tuyển dụng; nghiêm cấm mua bán, phát tán trái phép.',
+    checkboxLabel:
+      'Tôi đại diện hợp pháp cho Nhà tuyển dụng, đã đọc, hiểu và đồng ý toàn bộ Điều khoản tuyển dụng, Chính sách bảo vệ dữ liệu và Cam kết bảo mật hồ sơ ứng viên.',
+  });
   const [isCompleted, setIsCompleted] = useState<boolean>(false);
   const [profileCode, setProfileCode] = useState<string>('#TDV-REC-89241');
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
@@ -63,6 +80,32 @@ export function RecruiterRegisterWizard({ onSuccess, compact = false }: Recruite
 
   // File Upload Ref
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin/governance', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json) => {
+        if (active && json?.success && json.data?.recruiterTermsConfig) {
+          const cfg = json.data.recruiterTermsConfig;
+          setRecruiterTerms({
+            requireRecruiterConsent: Boolean(cfg.requireRecruiterConsent ?? true),
+            policyVersion: String(cfg.policyVersion || 'v1.0'),
+            title: String(cfg.title || ''),
+            contentText: String(cfg.contentText || ''),
+            checkboxLabel: String(cfg.checkboxLabel || ''),
+            fullDocumentText: String(cfg.fullDocumentText || ''),
+          });
+          if (cfg.requireRecruiterConsent === false) {
+            setTermsAccepted(true);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Countdown timer for OTP
   useEffect(() => {
@@ -176,6 +219,10 @@ export function RecruiterRegisterWizard({ onSuccess, compact = false }: Recruite
           issueDate,
           issuePlace,
           complianceNote,
+          recruiterTermsConsent: {
+            accepted: termsAccepted,
+            policyVersion: recruiterTerms.policyVersion || 'v1.0',
+          },
         }),
       });
 
@@ -291,6 +338,21 @@ export function RecruiterRegisterWizard({ onSuccess, compact = false }: Recruite
       const data = await response.json();
 
       if (response.ok && data.success) {
+        try {
+          await fetch('/api/profile', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email,
+              recruiterTermsConsent: {
+                accepted: true,
+                policyVersion: recruiterTerms.policyVersion || 'v1.0',
+              },
+            }),
+          });
+        } catch {
+          // Ignore consent sync error on registration
+        }
         const recruiterUser: User = {
           id: data.data?.id || `rec_${Date.now()}`,
           email: email,
@@ -1377,20 +1439,36 @@ export function RecruiterRegisterWizard({ onSuccess, compact = false }: Recruite
             </div>
           </div>
 
-          {/* Checkbox điều khoản */}
-          <div className="flex items-start gap-2.5">
-            <input
-              type="checkbox"
-              id="terms-checkbox"
-              checked={termsAccepted}
-              onChange={(e) => setTermsAccepted(e.target.checked)}
-              className="w-4 h-4 rounded text-pink-600 focus:ring-pink-500 border-slate-300 mt-0.5 cursor-pointer accent-pink-600"
-            />
-            <label htmlFor="terms-checkbox" className="text-xs text-slate-600 dark:text-slate-300 select-none cursor-pointer leading-relaxed">
-              Tôi xác nhận thông tin khai báo là hoàn toàn chính xác và đồng ý kích hoạt tài khoản nhà tuyển dụng theo{' '}
-              <span className="text-pink-600 dark:text-pink-400 font-semibold">Điều khoản dịch vụ</span> và{' '}
-              <span className="text-pink-600 dark:text-pink-400 font-semibold">Chính sách bảo mật Tuyển Dụng Việt</span>.
-            </label>
+          {/* Toàn văn Điều khoản Nhà tuyển dụng & Checkbox đồng ý */}
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-indigo-200/80 dark:border-slate-700 bg-indigo-50/40 dark:bg-slate-800/50 p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                  🏢 {recruiterTerms.title}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">
+                  {recruiterTerms.policyVersion}
+                </span>
+              </div>
+              <div className="max-h-56 overflow-y-auto rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3.5 text-[11px] sm:text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                {recruiterTerms.fullDocumentText?.trim()
+                  ? recruiterTerms.fullDocumentText
+                  : recruiterTerms.contentText}
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-pink-50/50 dark:bg-rose-950/20 border border-pink-100 dark:border-rose-900/40">
+              <input
+                type="checkbox"
+                id="terms-checkbox"
+                checked={termsAccepted}
+                onChange={(e) => setTermsAccepted(e.target.checked)}
+                className="w-4 h-4 rounded text-pink-600 focus:ring-pink-500 border-slate-300 mt-0.5 cursor-pointer accent-pink-600 shrink-0"
+              />
+              <label htmlFor="terms-checkbox" className="text-xs text-slate-700 dark:text-slate-200 font-medium select-none cursor-pointer leading-relaxed">
+                {recruiterTerms.checkboxLabel}
+              </label>
+            </div>
           </div>
 
           {/* Nút điều hướng */}

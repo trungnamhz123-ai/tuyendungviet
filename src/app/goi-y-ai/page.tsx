@@ -790,27 +790,8 @@ export default function GoiYAiPage() {
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-gray-700 dark:text-slate-300 space-y-2 leading-relaxed mb-4 whitespace-pre-line">
-                {aiTermsConfig.contentText}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 mb-5">
-                <button
-                  type="button"
-                  onClick={() => setShowFullTermsModal(true)}
-                  className="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 cursor-pointer"
-                >
-                  📄 Xem điều khoản đang có
-                </button>
-                {aiTermsConfig.documentUrl && (
-                  <a
-                    href={aiTermsConfig.documentUrl}
-                    download={aiTermsConfig.documentName || `dieu-khoan-ai-${aiTermsConfig.policyVersion}`}
-                    className="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 text-xs font-bold hover:bg-gray-50"
-                  >
-                    ⬇️ Tải file điều khoản ({aiTermsConfig.documentName || aiTermsConfig.policyVersion})
-                  </a>
-                )}
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-gray-700 dark:text-slate-300 leading-relaxed mb-5 max-h-96 overflow-y-auto whitespace-pre-wrap">
+                {aiTermsConfig.fullDocumentText || aiTermsConfig.contentText}
               </div>
 
               <label className="flex items-start gap-3 p-4 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 cursor-pointer mb-6 select-none">
@@ -1487,17 +1468,7 @@ export default function GoiYAiPage() {
               {aiTermsConfig.fullDocumentText || aiTermsConfig.contentText}
             </div>
             <div className="px-6 py-3.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-gray-50/70 dark:bg-slate-800/60">
-              {aiTermsConfig.documentUrl ? (
-                <a
-                  href={aiTermsConfig.documentUrl}
-                  download={aiTermsConfig.documentName || `dieu-khoan-ai-${aiTermsConfig.policyVersion}`}
-                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
-                >
-                  ⬇️ Tải tệp điều khoản
-                </a>
-              ) : (
-                <span className="text-xs text-gray-400">Văn bản điều khoản hệ thống Tuyển Dụng Việt</span>
-              )}
+              <span className="text-xs text-gray-400">Văn bản điều khoản hệ thống Tuyển Dụng Việt</span>
               <button
                 type="button"
                 onClick={() => setShowFullTermsModal(false)}

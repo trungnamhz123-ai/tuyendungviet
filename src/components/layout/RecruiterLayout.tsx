@@ -2,6 +2,7 @@ import React from 'react';
 import { recruiterMenu } from '@/lib/navigation/recruiter.navigation';
 import { RecruiterSidebar } from './RecruiterSidebar';
 import { RecruiterHeader } from './RecruiterHeader';
+import { RecruiterTermsGate } from '@/components/recruiter/RecruiterTermsGate';
 
 export interface RecruiterLayoutProps {
   children: React.ReactNode;
@@ -15,6 +16,7 @@ export const RecruiterLayout: React.FC<RecruiterLayoutProps> = ({ children }) =>
         <RecruiterHeader />
         <main className="flex-1 p-6 overflow-y-auto">{children}</main>
       </div>
+      <RecruiterTermsGate />
     </div>
   );
 };

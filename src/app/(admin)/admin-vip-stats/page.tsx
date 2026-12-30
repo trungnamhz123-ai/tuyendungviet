@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { VipStatsSummary, VipTransactionRecord } from '@/lib/vip/transactionsStore';
+import { exportToExcel } from '@/lib/export/excelExport';
 
 export default function AdminVipStatsPage() {
   const [dbConnected, setDbConnected] = useState(false);
@@ -127,6 +128,57 @@ export default function AdminVipStatsPage() {
   const completedPct = Math.round(((stats?.completedCount || 0) / totalTx) * 100);
   const failedPct = Math.max(0, 100 - completedPct);
 
+  const handleExportVipStatsExcel = () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    exportToExcel(`thong-ke-doanh-thu-vip-${dateStamp}.xls`, [
+      {
+        name: 'Tong_quan_VIP',
+        headers: ['Chỉ số doanh thu VIP', 'Giá trị'],
+        rows: [
+          ['Doanh thu hoàn tất (VNĐ)', stats?.totalRevenueCompleted || 0],
+          ['Số giao dịch thành công', stats?.completedCount || 0],
+          ['Giao dịch lỗi / thất bại', stats?.failedCount || 0],
+          ['Giá trị giao dịch lỗi (VNĐ)', stats?.failedAmount || 0],
+          ['Tổng số giao dịch', stats?.totalTransactions || 0],
+          ['Tỷ lệ thành công (%)', completedPct],
+          ['Giao dịch rủi ro cao', stats?.highRiskCount || 0],
+        ],
+      },
+      {
+        name: 'Doanh_thu_7_ngay',
+        headers: ['Ngày', 'Doanh thu thành công (VNĐ)', 'Chờ / Lỗi (VNĐ)', 'Số giao dịch'],
+        rows: dailyChartData.map((d) => [d.label, d.completedRevenue, d.pendingRevenue, d.count]),
+      },
+      {
+        name: 'Chi_tiet_giao_dich',
+        headers: [
+          'Mã giao dịch',
+          'Email',
+          'Vai trò',
+          'Gói VIP',
+          'Số tiền cuối (VNĐ)',
+          'Phương thức',
+          'Trạng thái',
+          'Mức rủi ro AI',
+          'Thời gian tạo',
+        ],
+        rows: filtered.map((tx) => [
+          tx.transactionCode,
+          tx.userEmail,
+          tx.role,
+          tx.packageName,
+          tx.finalPrice,
+          tx.paymentMethod,
+          tx.status,
+          tx.riskLevel || 'LOW',
+          tx.createdAt ? new Date(tx.createdAt).toLocaleString('vi-VN') : '',
+        ]),
+      },
+    ]);
+    setToast('Đã xuất file Excel thống kê doanh thu VIP (.xls)');
+    setTimeout(() => setToast(null), 3000);
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
       {/* Header */}
@@ -142,13 +194,22 @@ export default function AdminVipStatsPage() {
             Theo dõi doanh thu, đối soát thanh toán VietQR / ATM / Thẻ quốc tế và duyệt kích hoạt gói VIP ({dbConnected ? 'MongoDB đang kết nối' : 'Bộ nhớ cục bộ'}).
           </p>
         </div>
-        <button
-          type="button"
-          onClick={loadData}
-          className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer self-start"
-        >
-          ↻ Làm mới thống kê
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={handleExportVipStatsExcel}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+          >
+            📥 Xuất Excel
+          </button>
+          <button
+            type="button"
+            onClick={loadData}
+            className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer"
+          >
+            ↻ Làm mới thống kê
+          </button>
+        </div>
       </div>
 
       {toast && (

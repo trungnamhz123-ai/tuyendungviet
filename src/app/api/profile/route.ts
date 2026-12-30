@@ -36,6 +36,7 @@ export async function GET(req: Request) {
         },
         cv: user.cv || null,
         aiConsent: user.aiConsent || { accepted: false, policyVersion: 'v3.4' },
+        recruiterTermsConsent: user.recruiterTermsConsent || { accepted: false, policyVersion: 'v1.0' },
         aiEvaluation: user.aiEvaluation || null,
       },
     });
@@ -101,6 +102,16 @@ export async function PUT(req: Request) {
       }
     }
 
+    if (body.recruiterTermsConsent && typeof body.recruiterTermsConsent === 'object') {
+      const accepted = Boolean(body.recruiterTermsConsent.accepted);
+      updateFields.recruiterTermsConsent = {
+        accepted,
+        acceptedAt: accepted ? new Date() : undefined,
+        revokedAt: accepted ? null : new Date(),
+        policyVersion: String(body.recruiterTermsConsent.policyVersion || 'v1.0'),
+      };
+    }
+
     if (body.aiEvaluation && typeof body.aiEvaluation === 'object') {
       updateFields.aiEvaluation = {
         ...body.aiEvaluation,
@@ -120,6 +131,7 @@ export async function PUT(req: Request) {
       data: {
         cv: updated?.cv || null,
         aiConsent: updated?.aiConsent || { accepted: false, policyVersion: 'v3.4' },
+        recruiterTermsConsent: updated?.recruiterTermsConsent || { accepted: false, policyVersion: 'v1.0' },
         aiEvaluation: updated?.aiEvaluation || null,
       },
     });

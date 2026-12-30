@@ -612,3 +612,69 @@ export function updateLiveAiTermsConfig(patch: Partial<AiTermsConfig>): AiTermsC
   globalThis.__AI_TERMS_CONFIG__ = next;
   return next;
 }
+
+export interface RecruiterTermsConfig {
+  requireRecruiterConsent: boolean;
+  policyVersion: string;
+  title: string;
+  contentText: string;
+  checkboxLabel: string;
+  documentName?: string;
+  documentUrl?: string;
+  fullDocumentText?: string;
+  updatedAt?: string;
+}
+
+export const DEFAULT_RECRUITER_TERMS_CONFIG: RecruiterTermsConfig = {
+  requireRecruiterConsent: true,
+  policyVersion: 'v1.0',
+  title: 'Điều khoản Tuyển dụng, Bảo vệ Dữ liệu & Sử dụng AI dành cho Nhà tuyển dụng (v1.0)',
+  contentText:
+    '• Tư cách & Xác thực doanh nghiệp: Nhà tuyển dụng cam kết cung cấp thông tin pháp lý (MST, ĐKKD, người đại diện) trung thực và chỉ hoạt động trong Cổng Nhà Tuyển Dụng.\n' +
+    '• Chuẩn mực tin đăng & Chống thu phí trái phép: Tin tuyển dụng phải minh bạch, không phân biệt đối xử, nghiêm cấm thu phí của người lao động dưới mọi hình thức.\n' +
+    '• Cam kết bảo mật hồ sơ ứng viên: Chỉ sử dụng hồ sơ và thông tin liên hệ ứng viên cho đúng mục đích tuyển dụng; nghiêm cấm mua bán, phát tán hoặc lưu trữ trái phép.\n' +
+    '• Sử dụng AI & Gói dịch vụ: Kết quả AI hỗ trợ chỉ mang tính tham khảo; gói dịch vụ doanh nghiệp tách biệt hoàn toàn với ứng viên và áp dụng khấu trừ 100% phí dùng thử 7 ngày khi nâng cấp.',
+  checkboxLabel:
+    'Tôi đại diện hợp pháp cho Nhà tuyển dụng, đã đọc, hiểu và đồng ý toàn bộ Điều khoản tuyển dụng, Chính sách bảo vệ dữ liệu và Cam kết bảo mật hồ sơ ứng viên.',
+  documentName: 'dieu-khoan-nha-tuyen-dung-v1.0.md',
+  documentUrl: '/docs/dieu-khoan-nha-tuyen-dung-v1.0.md',
+  fullDocumentText: '',
+};
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __RECRUITER_TERMS_CONFIG__: RecruiterTermsConfig | undefined;
+}
+
+export function getLiveRecruiterTermsConfig(): RecruiterTermsConfig {
+  if (!globalThis.__RECRUITER_TERMS_CONFIG__) {
+    globalThis.__RECRUITER_TERMS_CONFIG__ = { ...DEFAULT_RECRUITER_TERMS_CONFIG };
+  }
+  return globalThis.__RECRUITER_TERMS_CONFIG__;
+}
+
+export function updateLiveRecruiterTermsConfig(patch: Partial<RecruiterTermsConfig>): RecruiterTermsConfig {
+  const current = getLiveRecruiterTermsConfig();
+  const nextFull = patch.fullDocumentText !== undefined ? String(patch.fullDocumentText) : current.fullDocumentText;
+  const next: RecruiterTermsConfig = {
+    ...current,
+    ...patch,
+    policyVersion: String(patch.policyVersion ?? current.policyVersion).trim() || 'v1.0',
+    title: String(patch.title ?? current.title).trim() || DEFAULT_RECRUITER_TERMS_CONFIG.title,
+    contentText: String(patch.contentText ?? current.contentText).trim() || DEFAULT_RECRUITER_TERMS_CONFIG.contentText,
+    checkboxLabel:
+      String(patch.checkboxLabel ?? current.checkboxLabel).trim() || DEFAULT_RECRUITER_TERMS_CONFIG.checkboxLabel,
+    documentName:
+      patch.documentName !== undefined && String(patch.documentName).trim()
+        ? String(patch.documentName)
+        : current.documentName || DEFAULT_RECRUITER_TERMS_CONFIG.documentName,
+    documentUrl:
+      patch.documentUrl !== undefined && String(patch.documentUrl).trim()
+        ? String(patch.documentUrl)
+        : current.documentUrl || DEFAULT_RECRUITER_TERMS_CONFIG.documentUrl,
+    fullDocumentText: nextFull,
+    updatedAt: new Date().toISOString(),
+  };
+  globalThis.__RECRUITER_TERMS_CONFIG__ = next;
+  return next;
+}

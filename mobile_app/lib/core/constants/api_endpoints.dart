@@ -8,11 +8,9 @@ class ApiEndpoints {
       return 'http://$host:3000/api';
     }
     try {
-      if (Platform.isAndroid) {
-        // Dùng adb reverse tcp:3000 tcp:3000 (hoạt động trên cả MuMu Player, Emulator & điện thoại thật)
-        return 'http://127.0.0.1:3000/api';
-      } else if (Platform.isIOS) {
-        return 'http://localhost:3000/api';
+      if (Platform.isAndroid || Platform.isIOS) {
+        // Kết nối trực tiếp tới server production trên Vercel (chạy cả giả lập & điện thoại thật, không cần adb reverse)
+        return 'https://tuyendungviet.vercel.app/api';
       }
     } catch (_) {}
     return 'http://localhost:3000/api';

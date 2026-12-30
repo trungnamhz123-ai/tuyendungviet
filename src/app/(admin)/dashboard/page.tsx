@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { useAdmin } from '@/features/admin/hooks/useAdmin';
+import { exportToExcel } from '@/lib/export/excelExport';
 
 gsap.registerPlugin(useGSAP);
 
@@ -72,6 +73,47 @@ export default function DashboardPage() {
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
+  };
+
+  const handleExportDashboardExcel = () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    exportToExcel(`thong-ke-he-thong-${timeframe}-${dateStamp}.xls`, [
+      {
+        name: 'Chi_so_tong_quan',
+        headers: ['Chỉ số thống kê', 'Giá trị', 'Khung thời gian'],
+        rows: [
+          ['Tổng tin tuyển dụng', stats?.totalJobs || 0, timeframe],
+          ['Tin đang mở', stats?.openJobs || 0, timeframe],
+          ['Tổng lượt ứng tuyển', stats?.totalApplications || 0, timeframe],
+          ['Tổng người dùng', stats?.totalUsers || 0, timeframe],
+          ['Ứng viên', stats?.totalCandidates || 0, timeframe],
+          ['Nhà tuyển dụng', stats?.totalRecruiters || 0, timeframe],
+          ['Liên hệ / Góp ý', contacts?.length || 0, timeframe],
+        ],
+      },
+      {
+        name: 'Bieu_do_tuyen_dung',
+        headers: ['Tháng', 'Số tin tuyển dụng', 'Lượt ứng tuyển', 'Điểm AI Match (%)'],
+        rows: monthlyData.map((m) => [m.month, m.jobs, m.applications, m.aiScore]),
+      },
+      {
+        name: 'Nganh_nghe',
+        headers: ['Ngành nghề', 'Tỷ trọng (%)', 'Số lượng'],
+        rows: industries.map((ind) => [ind.name, ind.percentage, ind.count]),
+      },
+      {
+        name: 'Hoat_dong_he_thong',
+        headers: ['Thời gian', 'Loại', 'Tác nhân / Email', 'Hành động', 'Chi tiết'],
+        rows: filteredActivities.map((act) => [
+          act.time,
+          act.type,
+          act.email,
+          act.action,
+          act.target,
+        ]),
+      },
+    ]);
+    showToast('Đã xuất báo cáo thống kê Excel (.xls)');
   };
 
   const [realActivities, setRealActivities] = useState<any[]>([]);
@@ -321,6 +363,16 @@ export default function DashboardPage() {
               </button>
             ))}
           </div>
+
+          {/* Export Excel Button */}
+          <button
+            type="button"
+            onClick={handleExportDashboardExcel}
+            className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+          >
+            <span>📥</span>
+            <span>Xuất Excel</span>
+          </button>
 
           {/* Refresh Button */}
           <button

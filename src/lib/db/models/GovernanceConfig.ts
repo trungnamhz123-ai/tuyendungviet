@@ -23,6 +23,16 @@ export interface IGovernanceConfigDocument extends Document {
     documentUrl?: string;
     fullDocumentText?: string;
   };
+  recruiterTerms?: {
+    requireRecruiterConsent: boolean;
+    policyVersion: string;
+    title: string;
+    contentText: string;
+    checkboxLabel: string;
+    documentName?: string;
+    documentUrl?: string;
+    fullDocumentText?: string;
+  };
   updatedBy: string;
   createdAt: Date;
   updatedAt: Date;
@@ -46,6 +56,19 @@ const GovernanceConfigSchema = new Schema<IGovernanceConfigDocument>(
         requireAiConsent: { type: Boolean, default: true },
         policyVersion: { type: String, default: 'v3.4' },
         title: { type: String, default: 'Điều khoản Sử dụng AI & Bảo vệ Dữ liệu Cá nhân (v3.4)' },
+        contentText: { type: String, default: '' },
+        checkboxLabel: { type: String, default: '' },
+        documentName: { type: String, default: '' },
+        documentUrl: { type: String, default: '' },
+        fullDocumentText: { type: String, default: '' },
+      },
+      default: undefined,
+    },
+    recruiterTerms: {
+      type: {
+        requireRecruiterConsent: { type: Boolean, default: true },
+        policyVersion: { type: String, default: 'v1.0' },
+        title: { type: String, default: 'Điều khoản Tuyển dụng, Bảo vệ Dữ liệu & Sử dụng AI dành cho Nhà tuyển dụng (v1.0)' },
         contentText: { type: String, default: '' },
         checkboxLabel: { type: String, default: '' },
         documentName: { type: String, default: '' },
