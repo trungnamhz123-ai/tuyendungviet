@@ -172,6 +172,14 @@ export const RecruiterHeader: React.FC<RecruiterHeaderProps> = ({ onOpenMobileMe
               <span>💼</span>
               <span>Việc làm</span>
             </Link>
+            <Link
+              href="/goi-vip/kiem-tra#wallet"
+              onClick={() => setUserMenuOpen(false)}
+              className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800"
+            >
+              <span>💰</span>
+              <span>Ví tiền hoàn &amp; Ngân hàng</span>
+            </Link>
             {hasActiveVip && (
               <Link
                 href="/goi-vip/kiem-tra"

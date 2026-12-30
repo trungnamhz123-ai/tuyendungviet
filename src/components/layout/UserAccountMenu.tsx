@@ -333,6 +333,27 @@ export function UserAccountMenu({
             </>
           )}
 
+          <Link
+            href="/goi-vip/kiem-tra#wallet"
+            onClick={() => setUserMenuOpen(false)}
+            className="w-full text-left px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-slate-800 transition-colors flex items-center gap-2 border-b border-gray-50 dark:border-slate-800"
+          >
+            <svg
+              className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.8}
+                d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+              />
+            </svg>
+            <span>Ví tiền hoàn &amp; Ngân hàng</span>
+          </Link>
+
           <button
             type="button"
             onClick={() => {

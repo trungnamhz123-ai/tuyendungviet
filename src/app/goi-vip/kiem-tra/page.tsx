@@ -786,7 +786,7 @@ export default function KiemTraGoiVipPage() {
             )}
 
             {/* Ví Tiền Hoàn & Liên Kết Tài Khoản Ngân Hàng */}
-            <section className="rounded-2xl bg-white dark:bg-[#1c2028]/75 border border-emerald-200/80 dark:border-[#5b4041]/40 p-6 shadow-xs space-y-5">
+            <section id="wallet" className="scroll-mt-24 rounded-2xl bg-white dark:bg-[#1c2028]/75 border border-emerald-200/80 dark:border-[#5b4041]/40 p-6 shadow-xs space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 dark:border-[#5b4041]/30 pb-4">
                 <div>
                   <h3 className="text-base sm:text-lg font-extrabold flex items-center gap-2">
