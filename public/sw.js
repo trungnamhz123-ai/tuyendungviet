@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tuyen-dung-pwa-v2';
+const CACHE_NAME = 'tuyen-dung-pwa-v3';
 const STATIC_ASSETS = [
   '/',
   '/tim-viec',
