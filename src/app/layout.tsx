@@ -16,8 +16,8 @@ export const metadata: Metadata = {
     title: 'Tuyển Dụng Việt',
   },
   icons: {
-    icon: '/icons/icon.svg',
-    apple: '/icons/icon.svg',
+    icon: '/icons/icon-192.png',
+    apple: '/icons/icon-192.png',
   },
 };
 
