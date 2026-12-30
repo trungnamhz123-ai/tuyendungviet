@@ -11,6 +11,7 @@ import { FooterLinksSection } from '@/features/jobs/components/FooterLinksSectio
 import { authStorage } from '@/core/storage/auth.storage';
 import { jobStorage } from '@/features/jobs/utils/jobStorage';
 import { cvStorage, readCvFile, StoredCvData } from '@/lib/ai/cvStorage';
+import { MockInterviewModal } from '@/components/ai/MockInterviewModal';
 import { User } from '@/types/common';
 
 const KNOWN_SKILLS = [
@@ -65,6 +66,7 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
   const [isFavorite, setIsFavorite] = useState(false);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [applySuccessModalOpen, setApplySuccessModalOpen] = useState(false);
+  const [mockInterviewOpen, setMockInterviewOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [userCv, setUserCv] = useState<StoredCvData | null>(null);
   const [attachedCv, setAttachedCv] = useState<{ name: string; size: string } | null>(null);
@@ -508,6 +510,28 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
                   <span>Ứng tuyển ngay</span>
                 </button>
               )}
+
+              <button
+                id="header-mock-interview-btn"
+                type="button"
+                onClick={() => {
+                  if (!user) {
+                    showToast('Vui lòng đăng nhập để AI đọc CV của bạn và phỏng vấn thử.');
+                    router.push(`/login?from=${encodeURIComponent(`/tim-viec/${params.id}`)}`);
+                    return;
+                  }
+                  if (!userCv) {
+                    showToast('Vui lòng tải CV lên (hoặc tạo CV) để AI phỏng vấn đúng theo CV của bạn.');
+                    setApplyModalOpen(true);
+                    return;
+                  }
+                  setMockInterviewOpen(true);
+                }}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-200 dark:shadow-none transition-all active:scale-95 cursor-pointer"
+              >
+                <span>🎙️</span>
+                <span>Phỏng vấn thử AI</span>
+              </button>
 
               <button
                 id="saveBtn"
@@ -1104,6 +1128,18 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
           </div>
         </div>
       )}
+
+      {/* AI MOCK INTERVIEW MODAL (Theo đúng CV thật & JD vị trí này + Giọng nói Web Speech API) */}
+      <MockInterviewModal
+        isOpen={mockInterviewOpen}
+        onClose={() => setMockInterviewOpen(false)}
+        candidateName={user?.name || user?.email?.split('@')[0]}
+        cvName={userCv?.name}
+        cvText={userCv?.extractedText || ''}
+        jobTitle={job.title}
+        jobRequirements={`${job.requirements || ''}\n${job.description || ''}`.trim()}
+        detectedSkills={extractSkillTags(job)}
+      />
     </div>
   );
 }
