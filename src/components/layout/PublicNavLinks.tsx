@@ -304,7 +304,7 @@ export function PublicNavLinks({ mobileVariant = false }: PublicNavLinksProps = 
   }
 
   return (
-    <nav className="hidden xl:flex items-center gap-1 p-1.5 bg-pink-50/80 dark:bg-slate-800/80 backdrop-blur-md rounded-full border border-pink-100/80 shadow-xs dark:border-slate-700 min-w-0 max-w-full overflow-x-auto">
+    <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 xl:p-1.5 bg-pink-50/80 dark:bg-slate-800/80 backdrop-blur-md rounded-full border border-pink-100/80 shadow-xs dark:border-slate-700 min-w-0 max-w-full overflow-x-auto">
       {navItems.map((item) => {
         const isActive = getIsActive(item);
 
@@ -312,10 +312,10 @@ export function PublicNavLinks({ mobileVariant = false }: PublicNavLinksProps = 
           <Link
             key={item.id}
             href={item.href}
-            className={`group/nav relative flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 tap-press ${
+            className={`group/nav relative shrink-0 flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold whitespace-nowrap transition-all duration-200 tap-press ${
               isActive
-                ? 'bg-white text-pink-600 shadow-xs ring-1 ring-pink-200 font-extrabold'
-                : 'text-slate-600 hover:text-pink-600 hover:bg-white/70'
+                ? 'bg-white dark:bg-slate-900 text-pink-600 dark:text-pink-400 shadow-xs ring-1 ring-pink-200 dark:ring-pink-900 font-extrabold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-pink-600 hover:bg-white/70 dark:hover:bg-slate-900/60'
             }`}
           >
             <span className="relative z-10 flex items-center justify-center">

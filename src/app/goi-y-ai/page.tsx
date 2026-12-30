@@ -712,7 +712,7 @@ export default function GoiYAiPage() {
         </div>
 
         {/* Mobile / Tablet Nav */}
-        <div className="xl:hidden px-3 pb-2 flex justify-center">
+        <div className="lg:hidden px-3 pb-2 flex justify-center">
           <PublicNavLinks mobileVariant />
         </div>
       </nav>

@@ -584,8 +584,10 @@ export default function TimViecPage() {
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
 
           {/* Left: Brand Logo & Navigation Links */}
-          <div className="flex items-center gap-4 lg:gap-8 min-w-0">
-            <BrandLogo variant="candidate" subtitle="Cổng Ứng Viên" />
+          <div className="flex items-center gap-2 xl:gap-6 min-w-0 flex-1">
+            <div className="shrink-0">
+              <BrandLogo variant="candidate" subtitle="Cổng Ứng Viên" />
+            </div>
 
             <PublicNavLinks />
           </div>
@@ -888,7 +890,7 @@ export default function TimViecPage() {
         </div>
 
         {/* ── ROW 2 CHO MOBILE/TABLET: Thanh điều hướng ── */}
-        <div className="xl:hidden px-3 pb-2 pt-0.5 border-t border-gray-100/70 dark:border-slate-800/70 flex items-center justify-center">
+        <div className="lg:hidden px-3 pb-2 pt-0.5 border-t border-gray-100/70 dark:border-slate-800/70 flex items-center justify-center">
           <PublicNavLinks mobileVariant />
         </div>
 
