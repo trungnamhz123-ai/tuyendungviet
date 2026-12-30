@@ -598,49 +598,51 @@ export function VipPackagesView({
     <div className="min-h-screen bg-[#f9f9ff] dark:bg-slate-950 font-sans text-gray-900 dark:text-slate-100 flex flex-col transition-colors">
       {/* ── HEADER ── */}
       <header className="sticky top-0 z-50 bg-white/85 dark:bg-slate-900/90 backdrop-blur-xl shadow-xs border-b border-pink-100/60 dark:border-slate-800">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 md:h-20 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
-            <BrandLogo
-              variant={segment === 'recruiter' ? 'recruiter' : 'candidate'}
-              subtitle={segment === 'recruiter' ? 'Recruiter Hub' : 'Cổng Ứng Viên'}
-            />
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-2 xl:gap-4">
+          <div className="flex items-center gap-2 xl:gap-5 min-w-0 flex-1">
+            <div className="shrink-0">
+              <BrandLogo
+                variant={segment === 'recruiter' ? 'recruiter' : 'candidate'}
+                subtitle={segment === 'recruiter' ? 'Recruiter Hub' : 'Cổng Ứng Viên'}
+              />
+            </div>
             {segment === 'recruiter' ? (
-              <nav className="hidden lg:flex items-center gap-1 p-1 bg-rose-50/70 dark:bg-slate-800/80 rounded-full border border-pink-100/70 dark:border-slate-700 shrink-0">
+              <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 p-1 bg-rose-50/70 dark:bg-slate-800/80 rounded-full border border-pink-100/70 dark:border-slate-700 min-w-0 max-w-full overflow-x-auto">
                 <Link
                   href="/tuyen-dung"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
+                  className="shrink-0 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
                 >
                   Tổng quan
                 </Link>
                 <Link
                   href="/tuyen-dung?tab=jobs"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
+                  className="shrink-0 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
                 >
                   Quản lý tin đăng
                 </Link>
                 <Link
                   href="/tuyen-dung?tab=create"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
+                  className="shrink-0 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
                 >
                   Đăng tin mới
                 </Link>
                 <Link
                   href="/tuyen-dung?tab=applications"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
+                  className="shrink-0 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
                 >
                   Hồ sơ ứng viên
                 </Link>
                 <Link
                   href="/tuyen-dung?tab=profile"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
+                  className="shrink-0 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-pink-600 whitespace-nowrap"
                 >
                   Thông tin Doanh nghiệp
                 </Link>
                 <Link
                   href="/goi-vip/doanh-nghiep"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-pink-600 text-white shadow-sm whitespace-nowrap"
+                  className="shrink-0 px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-bold bg-pink-600 text-white shadow-sm whitespace-nowrap"
                 >
-                  👑 Gói VIP Doanh Nghiệp
+                  👑 Gói VIP NTD
                 </Link>
               </nav>
             ) : (
