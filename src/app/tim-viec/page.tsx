@@ -887,8 +887,8 @@ export default function TimViecPage() {
           </div>
         </div>
 
-        {/* ── ROW 2 CHO MOBILE: Thanh điều hướng Trang Chủ / Việc Làm AI / Công Ty / Liên Hệ ── */}
-        <div className="md:hidden px-3 pb-2 pt-0.5 border-t border-gray-100/70 dark:border-slate-800/70 flex items-center justify-center">
+        {/* ── ROW 2 CHO MOBILE/TABLET: Thanh điều hướng ── */}
+        <div className="xl:hidden px-3 pb-2 pt-0.5 border-t border-gray-100/70 dark:border-slate-800/70 flex items-center justify-center">
           <PublicNavLinks mobileVariant />
         </div>
 
