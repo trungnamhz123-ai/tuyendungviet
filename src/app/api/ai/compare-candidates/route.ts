@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { listVipTransactions, getUserVipSummary } from '@/lib/vip/transactionsStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,6 +78,32 @@ function buildFallbackComparison(candidates: CandidateInput[]): ComparisonRespon
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    const userEmail = String(body?.userEmail || '').trim().toLowerCase();
+
+    if (!userEmail) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'VIP_REQUIRED',
+          message: 'Tính năng Ma trận so sánh AI chỉ dành cho Nhà tuyển dụng đã đăng nhập và có gói VIP đang hiệu lực.',
+        },
+        { status: 403 }
+      );
+    }
+
+    const { transactions } = await listVipTransactions();
+    const vipSummary = getUserVipSummary(userEmail, transactions);
+    if (!vipSummary.hasActiveVip) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'VIP_REQUIRED',
+          message: 'Tính năng Ma trận so sánh AI chỉ dành cho Nhà tuyển dụng đã mua gói VIP đang còn hiệu lực. Vui lòng nâng cấp gói VIP Doanh nghiệp.',
+        },
+        { status: 403 }
+      );
+    }
+
     const candidates: CandidateInput[] = Array.isArray(body?.candidates) ? body.candidates : [];
 
     if (candidates.length < 2 || candidates.length > 5) {

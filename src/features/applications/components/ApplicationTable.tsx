@@ -9,6 +9,8 @@ import { ApplicationItem } from '../data/mockApplications';
 import { InterviewSchedulePayload } from '../services/application.service';
 import { APPLICATION_STATUS } from '@/lib/constants/status';
 import { exportToExcel } from '@/lib/export/excelExport';
+import { authStorage } from '@/core/storage/auth.storage';
+import Link from 'next/link';
 
 export interface ApplicationTableProps {
   applications: ApplicationItem[];
@@ -44,7 +46,10 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name_asc'>('newest');
 
-  // AI Candidate Comparison Matrix state
+  // AI Candidate Comparison Matrix state (Chỉ dành cho gói VIP trở lên)
+  const [hasActiveVip, setHasActiveVip] = useState(false);
+  const [recruiterEmail, setRecruiterEmail] = useState('');
+  const [showVipRequiredModal, setShowVipRequiredModal] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [comparing, setComparing] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
@@ -64,6 +69,20 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
     }>;
   } | null>(null);
 
+  React.useEffect(() => {
+    const current = authStorage.getUser('recruiter') || authStorage.getUser();
+    if (!current?.email) return;
+    setRecruiterEmail(current.email);
+    fetch(`/api/vip-transactions?email=${encodeURIComponent(current.email)}`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (json?.success && json.data) {
+          setHasActiveVip(Boolean(json.data.hasActiveVip));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const toggleCompareCandidate = (id: string) => {
     setCompareIds((prev) => {
       if (prev.includes(id)) return prev.filter((item) => item !== id);
@@ -76,6 +95,10 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
   };
 
   const handleRunComparison = async () => {
+    if (!hasActiveVip) {
+      setShowVipRequiredModal(true);
+      return;
+    }
     if (compareIds.length < 2) {
       showToast('⚠️ Vui lòng chọn ít nhất 2 ứng viên (khuyến nghị 3–5 ứng viên) để AI so sánh.');
       return;
@@ -87,6 +110,7 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          userEmail: recruiterEmail,
           candidates: selectedApps.map((a) => ({
             id: a.id,
             name: a.candidateName,
@@ -97,6 +121,11 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
         }),
       });
       const json = await res.json();
+      if (res.status === 403 || json?.code === 'VIP_REQUIRED') {
+        setHasActiveVip(false);
+        setShowVipRequiredModal(true);
+        return;
+      }
       if (!res.ok || !json?.success) {
         showToast(json?.message || 'Không thể tạo ma trận so sánh AI.');
         return;
@@ -365,13 +394,19 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
             )}
             <button
               type="button"
-              disabled={comparing || compareIds.length < 2}
+              disabled={comparing || (hasActiveVip && compareIds.length < 2)}
               onClick={handleRunComparison}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-pink-600 hover:opacity-95 text-white font-bold shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className={`px-3.5 py-1.5 rounded-xl text-white font-bold shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                hasActiveVip
+                  ? 'bg-gradient-to-r from-indigo-600 to-pink-600 hover:opacity-95'
+                  : 'bg-slate-700 hover:bg-slate-800'
+              }`}
             >
               {comparing
                 ? 'AI đang phân tích...'
-                : `📊 Ma trận so sánh AI (${compareIds.length}/5)`}
+                : hasActiveVip
+                ? `📊 Ma trận so sánh AI (${compareIds.length}/5)`
+                : '🔒 Ma trận so sánh AI (Gói VIP)'}
             </button>
           </div>
         </div>
@@ -944,6 +979,43 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
               >
                 Đóng
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIP REQUIRED MODAL FOR AI COMPARISON MATRIX */}
+      {showVipRequiredModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-pink-200 dark:border-slate-800 max-w-md w-full p-6 space-y-4 text-center">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-amber-400 to-pink-600 text-white flex items-center justify-center text-2xl shadow-md">
+              👑
+            </div>
+            <div>
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold uppercase mb-1">
+                Đặc quyền Gói VIP Doanh Nghiệp
+              </span>
+              <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">
+                Nâng cấp VIP để dùng Ma trận so sánh AI
+              </h3>
+              <p className="text-xs text-gray-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                Tính năng chọn 3–5 ứng viên để AI lập bảng đối chiếu năng lực, chỉ ra điểm yếu cần lưu ý và tạo 3 câu hỏi phỏng vấn chuyên sâu riêng cho từng người chỉ áp dụng từ <strong>Gói VIP Doanh Nghiệp</strong> trở lên.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowVipRequiredModal(false)}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Để sau
+              </button>
+              <Link
+                href="/goi-vip/doanh-nghiep"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-pink-600 to-rose-500 text-white text-xs font-bold shadow-md text-center"
+              >
+                👑 Xem Gói VIP Doanh Nghiệp →
+              </Link>
             </div>
           </div>
         </div>
