@@ -11,7 +11,11 @@ import { ThemeToggle } from '@/components/common/ThemeToggle';
 
 const ACTIVE_ROLE_KEY = 'active_role';
 
-export const RecruiterHeader: React.FC = () => {
+export interface RecruiterHeaderProps {
+  onOpenMobileMenu?: () => void;
+}
+
+export const RecruiterHeader: React.FC<RecruiterHeaderProps> = ({ onOpenMobileMenu }) => {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -47,13 +51,27 @@ export const RecruiterHeader: React.FC = () => {
   }, [router]);
 
   return (
-    <header className="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-gray-100 dark:border-slate-800 shadow-sm px-6 flex items-center justify-between shrink-0 gap-4">
-      {/* Left: Brand (visible on mobile, sidebar handles desktop) */}
-      <Link href="/jobs" className="flex items-center gap-2.5 flex-shrink-0 lg:hidden">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-pink-500 to-indigo-700 flex items-center justify-center text-white font-bold text-sm shadow-md">
-          AI
-        </div>
-      </Link>
+    <header className="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-gray-100 dark:border-slate-800 shadow-sm px-4 sm:px-6 flex items-center justify-between shrink-0 gap-3 sm:gap-4">
+      {/* Left: Hamburger + Brand (visible on mobile/tablet, sidebar handles desktop) */}
+      <div className="flex items-center gap-2.5 flex-shrink-0 lg:hidden">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Mở menu tuyển dụng"
+            className="p-2 rounded-xl text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        )}
+        <Link href="/jobs" className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-pink-500 to-indigo-700 flex items-center justify-center text-white font-bold text-sm shadow-md">
+            AI
+          </div>
+        </Link>
+      </div>
 
       {/* Center: Page title */}
       <div className="flex-1 min-w-0 hidden sm:block">

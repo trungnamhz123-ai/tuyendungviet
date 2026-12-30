@@ -25,8 +25,8 @@ export const viewport: Viewport = {
   themeColor: '#ec4899',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  maximumScale: 5,
+  userScalable: true,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -44,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="h-full antialiased text-slate-800 bg-[#fff8fa] font-sans selection:bg-pink-100 selection:text-pink-600 dark:bg-slate-950 dark:text-slate-100">
+      <body className="h-full overflow-x-hidden antialiased text-slate-800 bg-[#fff8fa] font-sans selection:bg-pink-100 selection:text-pink-600 dark:bg-slate-950 dark:text-slate-100">
         {children}
         <PWAInstallPrompt />
         <GestureController />
