@@ -1163,6 +1163,20 @@ export function VipPackagesView({
                         ))}
                       </tr>
                       <tr>
+                        <td className="py-3 px-4 font-semibold">Ma trận so sánh ứng viên AI &amp; Câu hỏi PV</td>
+                        {RECRUITER_PACKAGE_LIST.map((p) => (
+                          <td key={p.id} className="py-3 px-4 text-center font-semibold">
+                            {p.id === 'VIP_MONTHLY_30D' ? (
+                              <span className="text-[#b10e6b] dark:text-[#ffb2b7]">✓ Không giới hạn (+ Excel)</span>
+                            ) : p.id === 'VIP_TRIAL_7D' ? (
+                              <span className="text-emerald-600 dark:text-emerald-400">✓ (2–5 ƯV/lần)</span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
                         <td className="py-3 px-4 font-semibold">Yêu cầu xác thực eKYC / MST</td>
                         {RECRUITER_PACKAGE_LIST.map((p) => (
                           <td key={p.id} className="py-3 px-4 text-center">
