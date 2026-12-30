@@ -647,6 +647,14 @@ export default function KiemTraGoiVipPage() {
                     >
                       {isRecruiter ? 'Mở Bàn làm việc NTD' : 'Dùng Gợi ý AI ngay'}
                     </Link>
+                    {!isRecruiter && (
+                      <Link
+                        href="/goi-y-ai?mode=interview"
+                        className="px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md text-center"
+                      >
+                        🎙️ Phỏng vấn thử AI ngay →
+                      </Link>
+                    )}
                   </div>
                 </div>
               </section>

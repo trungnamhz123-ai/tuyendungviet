@@ -10,6 +10,7 @@ import { PublicNavLinks } from '@/components/layout/PublicNavLinks';
 import { authStorage } from '@/core/storage/auth.storage';
 import { jobStorage } from '@/features/jobs/utils/jobStorage';
 import { cvStorage, readCvFile, StoredCvData } from '@/lib/ai/cvStorage';
+import { MockInterviewModal } from '@/components/ai/MockInterviewModal';
 import { User } from '@/types/common';
 
 const JOBS_PER_PAGE = 6;
@@ -258,6 +259,13 @@ export default function GoiYAiPage() {
     const storedUser = authStorage.getUser();
     setUser(storedUser);
     setFavoriteIds(new Set(jobStorage.getFavoriteJobIds(storedUser?.email)));
+
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'interview') {
+        setInterviewModalOpen(true);
+      }
+    }
 
     const onFavChange = () => {
       const u = authStorage.getUser();
@@ -1550,139 +1558,17 @@ export default function GoiYAiPage() {
         </div>
       )}
 
-      {/* ── MODAL: AI Mock Interview ── */}
-      {interviewModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-3xl shadow-2xl p-6 md:p-8 relative border border-pink-100 dark:border-slate-800">
-            <button
-              onClick={() => setInterviewModalOpen(false)}
-              className="sticky top-0 float-right w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 flex items-center justify-center text-gray-500 dark:text-slate-300 cursor-pointer"
-            >
-              ✕
-            </button>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2 pr-10">
-              <div>
-                <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">
-                  🎙️ Phỏng Vấn Thử Cùng AI (Mock Interview)
-                </h3>
-                <p className="text-xs text-gray-500 dark:text-slate-400">
-                  Thiết kế theo CV {userCv?.name || 'của bạn'} — Trả lời để AI chấm điểm &amp; góp ý theo mô hình STAR
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={regenerateMockQuestions}
-                disabled={mockLoading || mockEvaluating}
-                className="cursor-pointer px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-xs font-bold hover:bg-rose-100 dark:hover:bg-rose-950/70 disabled:opacity-50"
-              >
-                ↻ Tạo bộ câu hỏi mới
-              </button>
-            </div>
-
-            {mockLoading ? (
-              <div className="py-12 text-center space-y-2">
-                <div className="inline-block w-8 h-8 border-2 border-rose-500 border-t-transparent rounded-full animate-spin" />
-                <p className="text-xs font-semibold text-gray-600 dark:text-slate-300">
-                  AI đang tổng hợp 5 câu hỏi phỏng vấn sát với CV của bạn...
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4 mt-4">
-                {mockQuestions.map((question, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-2xl bg-gray-50/80 dark:bg-slate-800/60 border border-gray-200/80 dark:border-slate-700/80 space-y-2"
-                  >
-                    <p className="text-xs font-bold text-gray-900 dark:text-white leading-relaxed">
-                      <span className="text-rose-600 dark:text-rose-400 mr-1.5">Câu {idx + 1}:</span>
-                      {question}
-                    </p>
-                    <textarea
-                      rows={3}
-                      value={mockAnswers[idx] || ''}
-                      onChange={(e) =>
-                        setMockAnswers((prev) => ({
-                          ...prev,
-                          [idx]: e.target.value,
-                        }))
-                      }
-                      placeholder="Nhập câu trả lời của bạn (nên nêu bối cảnh, hành động và kết quả đo lường được)..."
-                      className="w-full rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-gray-800 dark:text-slate-100 placeholder:text-gray-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-500/40"
-                    />
-                  </div>
-                ))}
-
-                {mockEvaluation && (
-                  <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                          Kết quả đánh giá AI
-                        </span>
-                        <p className="text-xs text-gray-700 dark:text-slate-200 mt-0.5">
-                          {mockEvaluation.summary}
-                        </p>
-                      </div>
-                      <div className="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-700 text-center">
-                        <div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
-                          {mockEvaluation.overallScore}/100
-                        </div>
-                        <div className="text-[10px] font-semibold text-gray-500 dark:text-slate-400">
-                          Điểm TB ({mockEvaluation.answeredCount ?? mockEvaluation.items.filter((i) => i.score !== null).length}/{mockEvaluation.totalQuestions ?? mockEvaluation.items.length} câu đã trả lời)
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      {mockEvaluation.items.map((item, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3 rounded-xl bg-white/90 dark:bg-slate-900/80 border border-emerald-100 dark:border-slate-700 text-xs space-y-1"
-                        >
-                          <div className="flex items-center justify-between gap-2 font-bold text-gray-900 dark:text-white">
-                            <span>Câu {idx + 1}</span>
-                            {item.status === 'unanswered' || item.score === null ? (
-                              <span className="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 text-[11px] font-semibold">
-                                Chưa trả lời
-                              </span>
-                            ) : (
-                              <span className="text-rose-600 dark:text-rose-400">{item.score}/100</span>
-                            )}
-                          </div>
-                          <p className="text-emerald-700 dark:text-emerald-300">
-                            <strong>Điểm mạnh:</strong> {item.strength}
-                          </p>
-                          <p className="text-amber-700 dark:text-amber-300">
-                            <strong>Gợi ý cải thiện:</strong> {item.suggestion}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    onClick={handleEvaluateMockInterview}
-                    disabled={mockEvaluating || mockQuestions.length === 0}
-                    className="cursor-pointer flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white text-xs font-bold disabled:opacity-50"
-                  >
-                    {mockEvaluating ? 'AI đang chấm điểm...' : '✨ Chấm điểm câu trả lời bằng AI'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setInterviewModalOpen(false)}
-                    className="cursor-pointer py-2.5 px-4 rounded-xl border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 text-xs font-semibold hover:bg-gray-50 dark:hover:bg-slate-800"
-                  >
-                    Đóng
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {/* ── MODAL: AI Mock Interview (Web Speech API + STAR) ── */}
+      <MockInterviewModal
+        isOpen={interviewModalOpen}
+        onClose={() => setInterviewModalOpen(false)}
+        candidateName={user?.name || user?.email?.split('@')[0]}
+        cvName={userCv?.name}
+        cvText={userCv?.extractedText || ''}
+        jobTitle={jobs[0]?.title || 'Vị trí IT phù hợp'}
+        jobRequirements={jobs[0]?.requirements || jobs[0]?.description || ''}
+        detectedSkills={aiResult?.detectedSkills || []}
+      />
 
       {/* ── APPLY MODAL ── */}
       {applyModal && (
