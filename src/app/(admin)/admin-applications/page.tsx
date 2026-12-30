@@ -147,18 +147,18 @@ export default function AdminApplicationsPage() {
                   ]),
                 },
               ]);
-              showToast('📥 Đã xuất Excel danh sách đơn ứng tuyển!');
+              showToast('Đã xuất Excel danh sách đơn ứng tuyển.');
             }}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
           >
-            📥 Xuất Excel
+            Xuất Excel
           </button>
           <button
             type="button"
             onClick={loadApplications}
             className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer"
           >
-            ↻ Làm mới
+            Làm mới
           </button>
         </div>
       </div>
@@ -248,7 +248,7 @@ export default function AdminApplicationsPage() {
                           rel="noopener noreferrer"
                           className="text-pink-600 dark:text-pink-400 font-bold hover:underline"
                         >
-                          📄 Xem CV
+                          Xem CV
                         </a>
                       ) : (
                         '—'
@@ -277,7 +277,7 @@ export default function AdminApplicationsPage() {
                         onClick={() => handleDelete(app.id, app.candidateName)}
                         className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-600 hover:text-white font-bold cursor-pointer disabled:opacity-50"
                       >
-                        🗑️ Xóa
+                        Xóa
                       </button>
                     </td>
                   </tr>

@@ -72,6 +72,7 @@ export const adminMenu: NavigationItem[] = [
     iconName: 'Mail',
     children: [
       { title: 'Tất cả phản hồi', href: '/contacts', iconName: 'Mail' },
+      { title: 'Phát thông báo hệ thống', href: '/admin-notifications', iconName: 'MessageSquare' },
     ],
   },
 ];

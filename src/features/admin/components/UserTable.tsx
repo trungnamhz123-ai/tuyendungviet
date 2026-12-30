@@ -151,6 +151,20 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
   const [vipActionLoading, setVipActionLoading] = useState<boolean>(false);
   const [vipActionFeedback, setVipActionFeedback] = useState<string | null>(null);
 
+  // Admin Edit Profile states
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    fullName: '',
+    phone: '',
+    companyName: '',
+    taxCode: '',
+    companyAddress: '',
+    title: '',
+    location: '',
+    skills: '',
+  });
+
   const handleInspectUser = async (u: User) => {
     setDetailModalOpen(true);
     setDetailLoading(true);
@@ -171,6 +185,17 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
       } else {
         setUserDetails(json.data);
         setVipRefundAmount(String(json.data?.vipSummary?.activeVip?.finalPrice ?? 0));
+        setEditingProfile(false);
+        setProfileForm({
+          fullName: json.data?.fullName || '',
+          phone: json.data?.phone || '',
+          companyName: json.data?.companyName || '',
+          taxCode: json.data?.taxCode || '',
+          companyAddress: json.data?.companyAddress || '',
+          title: json.data?.title || '',
+          location: json.data?.location || '',
+          skills: json.data?.skills || '',
+        });
       }
     } catch {
       setDetailError('Lỗi kết nối máy chủ khi tra cứu tài khoản');
@@ -223,11 +248,37 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
       );
       setVipRefundAmount(String(json.data?.vipSummary?.activeVip?.finalPrice ?? 0));
       setVipActionReason('');
-      setVipActionFeedback(`✅ ${json.message}`);
+      setVipActionFeedback(json.message);
     } catch {
-      setVipActionFeedback('❌ Lỗi kết nối máy chủ khi can thiệp gói VIP.');
+      setVipActionFeedback('Lỗi kết nối máy chủ khi can thiệp gói VIP.');
     } finally {
       setVipActionLoading(false);
+    }
+  };
+
+  const handleAdminSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userDetails) return;
+    setSavingProfile(true);
+    setVipActionFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(userDetails.id)}/profile`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileForm),
+      });
+      const json = await res.json();
+      if (res.ok && json?.success) {
+        setUserDetails((prev) => (prev ? { ...prev, ...profileForm } : prev));
+        setEditingProfile(false);
+        setVipActionFeedback(json.message || 'Đã cập nhật hồ sơ.');
+      } else {
+        setVipActionFeedback(json?.message || 'Không thể cập nhật hồ sơ.');
+      }
+    } catch {
+      setVipActionFeedback('Lỗi kết nối máy chủ khi lưu hồ sơ.');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -766,12 +817,118 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                 </div>
               ) : userDetails ? (
                 <>
-                  {/* Basic Identity */}
-                  <div className="p-4 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <span className="text-gray-400 block">User ID</span>
-                      <span className="font-mono font-bold text-gray-900 dark:text-white break-all">{userDetails.id}</span>
+                  {/* Basic Identity + Admin Edit Profile */}
+                  <div className="p-4 rounded-2xl bg-gray-50 dark:bg-slate-800/60 border border-gray-100 dark:border-slate-700 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-gray-800 dark:text-slate-200 uppercase text-[11px]">
+                        Thông tin định danh tài khoản
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingProfile((prev) => !prev)}
+                        className="px-3 py-1 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-[11px] font-bold cursor-pointer hover:border-pink-400"
+                      >
+                        {editingProfile ? 'Hủy chỉnh sửa' : 'Chỉnh sửa hồ sơ'}
+                      </button>
                     </div>
+
+                    {editingProfile ? (
+                      <form onSubmit={handleAdminSaveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-gray-500 mb-1">Họ tên / Người đại diện</label>
+                          <input
+                            type="text"
+                            value={profileForm.fullName}
+                            onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                            className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-gray-500 mb-1">Số điện thoại</label>
+                          <input
+                            type="text"
+                            value={profileForm.phone}
+                            onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                            className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700"
+                          />
+                        </div>
+                        {userDetails.role === 'Recruiter' ? (
+                          <>
+                            <div>
+                              <label className="block text-gray-500 mb-1">Tên công ty</label>
+                              <input
+                                type="text"
+                                value={profileForm.companyName}
+                                onChange={(e) => setProfileForm({ ...profileForm, companyName: e.target.value })}
+                                className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-gray-500 mb-1">Mã số thuế</label>
+                              <input
+                                type="text"
+                                value={profileForm.taxCode}
+                                onChange={(e) => setProfileForm({ ...profileForm, taxCode: e.target.value })}
+                                className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block text-gray-500 mb-1">Địa chỉ doanh nghiệp</label>
+                              <input
+                                type="text"
+                                value={profileForm.companyAddress}
+                                onChange={(e) => setProfileForm({ ...profileForm, companyAddress: e.target.value })}
+                                className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700"
+                              />
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <label className="block text-gray-500 mb-1">Chức danh</label>
+                              <input
+                                type="text"
+                                value={profileForm.title}
+                                onChange={(e) => setProfileForm({ ...profileForm, title: e.target.value })}
+                                className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-gray-500 mb-1">Khu vực</label>
+                              <input
+                                type="text"
+                                value={profileForm.location}
+                                onChange={(e) => setProfileForm({ ...profileForm, location: e.target.value })}
+                                className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block text-gray-500 mb-1">Kỹ năng</label>
+                              <input
+                                type="text"
+                                value={profileForm.skills}
+                                onChange={(e) => setProfileForm({ ...profileForm, skills: e.target.value })}
+                                className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700"
+                              />
+                            </div>
+                          </>
+                        )}
+                        <div className="sm:col-span-2 flex justify-end pt-1">
+                          <button
+                            type="submit"
+                            disabled={savingProfile}
+                            className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {savingProfile ? 'Đang lưu...' : 'Lưu thông tin hồ sơ'}
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <span className="text-gray-400 block">User ID</span>
+                          <span className="font-mono font-bold text-gray-900 dark:text-white break-all">{userDetails.id}</span>
+                        </div>
                     <div>
                       <span className="text-gray-400 block">Email</span>
                       <span className="font-bold text-gray-900 dark:text-white">{userDetails.email}</span>
@@ -796,13 +953,15 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                         {userDetails.jobsCount ?? 0} tin đăng · {userDetails.applicationsCount ?? 0} đơn ứng tuyển
                       </span>
                     </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Business & License Section (for Recruiter or if any business fields exist) */}
                   {(userDetails.role === 'Recruiter' || userDetails.companyName || userDetails.taxCode || userDetails.licenseNumber || userDetails.licenseFileUrl) && (
                     <div className="p-4 rounded-2xl bg-blue-50/50 dark:bg-slate-800/70 border border-blue-100 dark:border-slate-700 space-y-3">
                       <h4 className="font-extrabold text-sm text-blue-900 dark:text-blue-300">
-                        🏢 Thông tin Doanh nghiệp &amp; Giấy phép Kinh doanh (eKYC)
+                        Thông tin Doanh nghiệp &amp; Giấy phép Kinh doanh (eKYC)
                       </h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -937,7 +1096,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                     <div className="p-4 rounded-2xl bg-gradient-to-br from-pink-50/60 to-amber-50/40 dark:from-slate-800/80 dark:to-slate-800/60 border border-pink-100 dark:border-slate-700 space-y-2.5">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <h4 className="font-extrabold text-sm text-pink-900 dark:text-pink-300">
-                          👑 Tình trạng Gói VIP &amp; Lịch sử đăng ký
+                          Tình trạng Gói VIP &amp; Lịch sử đăng ký
                         </h4>
                         {userDetails.vipSummary?.hasActiveVip && userDetails.vipSummary.activeVip ? (
                           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
@@ -1013,15 +1172,15 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                       <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-100 dark:border-slate-700 text-xs flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <div className="font-bold text-gray-800 dark:text-slate-200">
-                            💰 Ví tiền hoàn:{' '}
+                            Ví tiền hoàn:{' '}
                             <span className="text-emerald-600 dark:text-emerald-400 font-black">
                               {(userDetails.wallet?.walletBalance || 0).toLocaleString('vi-VN')}đ
                             </span>
                           </div>
                           <div className="text-[11px] text-gray-500 mt-0.5">
                             {userDetails.wallet?.bankAccount?.accountNumber
-                              ? `🏦 TK nhận hoàn: ${userDetails.wallet.bankAccount.bankName} · ${userDetails.wallet.bankAccount.accountNumber} (${userDetails.wallet.bankAccount.accountHolder})`
-                              : '🏦 Chưa liên kết TK ngân hàng (tiền hoàn sẽ lưu giữ tại Ví)'}
+                              ? `TK nhận hoàn: ${userDetails.wallet.bankAccount.bankName} · ${userDetails.wallet.bankAccount.accountNumber} (${userDetails.wallet.bankAccount.accountHolder})`
+                              : 'Chưa liên kết TK ngân hàng (tiền hoàn sẽ lưu giữ tại Ví)'}
                           </div>
                         </div>
                       </div>
@@ -1029,7 +1188,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                       {/* Admin Can thiệp đăng ký / hủy gói VIP */}
                       <div className="pt-2 border-t border-pink-100 dark:border-slate-700 space-y-2.5">
                         <div className="text-[11px] font-extrabold text-gray-700 dark:text-slate-200 uppercase">
-                          🛠️ Admin Can Thiệp Gói VIP (Khi người dùng / NTD gặp lỗi)
+                          Admin Can Thiệp Gói VIP (Khi người dùng / NTD gặp lỗi)
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <select
@@ -1068,7 +1227,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                             onClick={() => handleAdminVipAction('activate')}
                             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                           >
-                            {vipActionLoading ? 'Đang xử lý...' : '⚡ Admin Đăng ký / Kích hoạt gói này'}
+                            {vipActionLoading ? 'Đang xử lý...' : 'Admin Đăng ký / Kích hoạt gói này'}
                           </button>
 
                           {userDetails.vipSummary?.hasActiveVip && (
@@ -1078,7 +1237,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                               onClick={() => handleAdminVipAction('cancel')}
                               className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                             >
-                              ✕ Admin Hủy gói đang dùng
+                              Admin Hủy gói đang dùng
                             </button>
                           )}
                         </div>

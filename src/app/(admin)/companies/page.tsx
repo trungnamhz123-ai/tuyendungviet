@@ -230,7 +230,7 @@ export default function CompaniesPage() {
                             onClick={() => setLicenseModalComp(comp)}
                             className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 text-gray-700 dark:text-slate-200 text-[10px] font-bold cursor-pointer"
                           >
-                            📄 Giấy phép
+                            Giấy phép
                           </button>
                           <button
                             type="button"
@@ -246,7 +246,7 @@ export default function CompaniesPage() {
                               ? '...'
                               : comp.isVerified
                               ? 'Thu hồi'
-                              : '✓ Duyệt Tích xanh'}
+                              : 'Duyệt Tích xanh'}
                           </button>
                         </div>
                       </div>
@@ -297,7 +297,7 @@ export default function CompaniesPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-bold"
                     >
-                      📄 Mở tệp ĐKKD ({licenseModalComp.licenseFileUrl})
+                      Mở tệp ĐKKD ({licenseModalComp.licenseFileUrl})
                     </a>
                   )}
                 </div>

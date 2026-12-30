@@ -170,18 +170,18 @@ export default function AdminWalletsPage() {
                   ]),
                 },
               ]);
-              showToast('📥 Đã xuất Excel danh sách Ví tiền hoàn!');
+              showToast('Đã xuất Excel danh sách Ví tiền hoàn.');
             }}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
           >
-            📥 Xuất Excel
+            Xuất Excel
           </button>
           <button
             type="button"
             onClick={loadWallets}
             className="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer"
           >
-            ↻ Làm mới
+            Làm mới
           </button>
         </div>
       </div>
@@ -264,7 +264,7 @@ export default function AdminWalletsPage() {
                       <div className="text-[11px] text-gray-500">{w.displayName}</div>
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap font-semibold">
-                      {w.role === 'Recruiter' ? '🏢 Nhà tuyển dụng' : '👤 Ứng viên'}
+                      {w.role === 'Recruiter' ? 'Nhà tuyển dụng' : 'Ứng viên'}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap font-black text-emerald-600">
                       {w.walletBalance.toLocaleString('vi-VN')}đ
@@ -288,7 +288,7 @@ export default function AdminWalletsPage() {
                           onClick={() => setCreditModalEmail(w.email)}
                           className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-600 hover:text-white font-bold cursor-pointer"
                         >
-                          ➕ Cộng tiền hoàn
+                          Cộng tiền hoàn
                         </button>
                         {w.walletBalance > 0 && w.bankAccount?.accountNumber && (
                           <button
@@ -297,7 +297,7 @@ export default function AdminWalletsPage() {
                             onClick={() => handleAdminPayout(w.email)}
                             className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer disabled:opacity-50"
                           >
-                            💸 Giải ngân
+                            Giải ngân
                           </button>
                         )}
                       </div>
@@ -317,7 +317,7 @@ export default function AdminWalletsPage() {
             className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-emerald-200 dark:border-slate-800 max-w-md w-full p-6 space-y-4"
           >
             <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
-              ➕ Cộng tiền hoàn vào Ví: {creditModalEmail}
+              Cộng tiền hoàn vào Ví: {creditModalEmail}
             </h3>
             <div className="text-xs space-y-3">
               <div>
