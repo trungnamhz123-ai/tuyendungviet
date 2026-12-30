@@ -67,6 +67,7 @@ export async function GET(
         education: user.education || '',
         cv: user.cv || null,
         aiConsent: user.aiConsent || { accepted: false, policyVersion: 'v3.4' },
+        recruiterTermsConsent: user.recruiterTermsConsent || { accepted: false, policyVersion: 'v1.0' },
         aiEvaluation: user.aiEvaluation || null,
         // Hoạt động
         jobsCount,

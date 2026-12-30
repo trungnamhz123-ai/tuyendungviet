@@ -21,8 +21,15 @@ export interface User {
   createdAt: string;
   /** Danh sách cổng mà tài khoản được phép đăng nhập (admin quản lý) */
   allowedPortals?: AllowedPortal[];
-  /** Trạng thái đồng ý Điều khoản sử dụng AI & Bảo vệ dữ liệu */
+  /** Trạng thái đồng ý Điều khoản sử dụng AI & Bảo vệ dữ liệu (Ứng viên) */
   aiConsent?: {
+    accepted: boolean;
+    acceptedAt?: string | null;
+    revokedAt?: string | null;
+    policyVersion?: string;
+  };
+  /** Trạng thái đồng ý Điều khoản Tuyển dụng & Bảo mật dữ liệu (Nhà tuyển dụng) */
+  recruiterTermsConsent?: {
     accepted: boolean;
     acceptedAt?: string | null;
     revokedAt?: string | null;

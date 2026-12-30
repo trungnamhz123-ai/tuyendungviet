@@ -77,6 +77,15 @@ export async function GET() {
       isVerified: u.isVerified !== undefined ? u.isVerified : true,
       email: u.email,
       totalJobs: Math.max(1, Math.floor(totalJobs / (recruiters.length || 1))),
+      recruiterTermsConsent: u.recruiterTermsConsent
+        ? {
+            accepted: Boolean(u.recruiterTermsConsent.accepted),
+            acceptedAt: u.recruiterTermsConsent.acceptedAt
+              ? new Date(u.recruiterTermsConsent.acceptedAt).toISOString()
+              : null,
+            policyVersion: u.recruiterTermsConsent.policyVersion || 'v1.0',
+          }
+        : { accepted: false, acceptedAt: null, policyVersion: 'v1.0' },
       description: u.fullName ? `Người phụ trách: ${u.fullName}` : 'Doanh nghiệp đối tác tuyển dụng đã xác thực',
       createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : new Date().toISOString(),
     }));
@@ -90,6 +99,7 @@ export async function GET() {
           ...def,
           userId: `usr-${def.id}`,
           totalJobs: 2,
+          recruiterTermsConsent: { accepted: true, acceptedAt: null, policyVersion: 'v1.0' },
           createdAt: new Date().toISOString(),
         });
       }

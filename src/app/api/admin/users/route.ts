@@ -38,6 +38,18 @@ export async function GET(request: Request) {
             policyVersion: u.aiConsent.policyVersion || 'v3.4',
           }
         : { accepted: false, acceptedAt: null, revokedAt: null, policyVersion: 'v3.4' },
+      recruiterTermsConsent: u.recruiterTermsConsent
+        ? {
+            accepted: Boolean(u.recruiterTermsConsent.accepted),
+            acceptedAt: u.recruiterTermsConsent.acceptedAt
+              ? new Date(u.recruiterTermsConsent.acceptedAt).toISOString()
+              : null,
+            revokedAt: u.recruiterTermsConsent.revokedAt
+              ? new Date(u.recruiterTermsConsent.revokedAt).toISOString()
+              : null,
+            policyVersion: u.recruiterTermsConsent.policyVersion || 'v1.0',
+          }
+        : { accepted: false, acceptedAt: null, revokedAt: null, policyVersion: 'v1.0' },
       createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : new Date().toISOString(),
     }));
 

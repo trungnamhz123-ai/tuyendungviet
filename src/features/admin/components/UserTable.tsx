@@ -56,6 +56,12 @@ interface UserFullDetails {
     revokedAt?: string | null;
     policyVersion?: string;
   } | null;
+  recruiterTermsConsent?: {
+    accepted: boolean;
+    acceptedAt?: string | null;
+    revokedAt?: string | null;
+    policyVersion?: string;
+  } | null;
   jobsCount?: number;
   applicationsCount?: number;
   createdAt?: string | null;
@@ -473,6 +479,23 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                           ✗ Chưa đồng ý
                         </span>
                       )
+                    ) : user.role === 'Recruiter' ? (
+                      user.recruiterTermsConsent?.accepted ? (
+                        <div className="inline-flex flex-col">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 w-fit">
+                            ✓ Đã đồng ý NTD ({user.recruiterTermsConsent.policyVersion || 'v1.0'})
+                          </span>
+                          {user.recruiterTermsConsent.acceptedAt && (
+                            <span className="text-[10px] text-gray-400 mt-0.5">
+                              {formatDate(user.recruiterTermsConsent.acceptedAt)}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                          ✗ Chưa đồng ý NTD
+                        </span>
+                      )
                     ) : (
                       <span className="text-xs text-gray-400">—</span>
                     )}
@@ -673,6 +696,22 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                             {userDetails.companyAddress || 'Chưa cập nhật'} {userDetails.website ? `· ${userDetails.website}` : ''}
                           </span>
                         </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-blue-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-gray-500 font-bold">Điều khoản Nhà tuyển dụng &amp; AI:</span>
+                        {userDetails.recruiterTermsConsent?.accepted ? (
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            ✓ Đã đồng ý ĐK NTD ({userDetails.recruiterTermsConsent.policyVersion || 'v1.0'})
+                            {userDetails.recruiterTermsConsent.acceptedAt
+                              ? ` · ${new Date(userDetails.recruiterTermsConsent.acceptedAt).toLocaleString('vi-VN')}`
+                              : ''}
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                            ✗ Chưa đồng ý ĐK NTD (không thể mở Talent Pool AI)
+                          </span>
+                        )}
                       </div>
 
                       <div className="pt-2 border-t border-blue-100 dark:border-slate-700">
