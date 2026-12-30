@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ApplicationItem } from '../data/mockApplications';
 import { InterviewSchedulePayload } from '../services/application.service';
 import { APPLICATION_STATUS } from '@/lib/constants/status';
+import { exportToExcel } from '@/lib/export/excelExport';
 
 export interface ApplicationTableProps {
   applications: ApplicationItem[];
@@ -42,6 +43,72 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name_asc'>('newest');
+
+  // AI Candidate Comparison Matrix state
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [comparisonResult, setComparisonResult] = useState<{
+    summary: string;
+    recommendedCandidateName: string;
+    source: string;
+    rows: Array<{
+      id: string;
+      name: string;
+      jobTitle: string;
+      fitScore: number;
+      coreSkills: string[];
+      practicalExperience: string;
+      weaknessesToNote: string;
+      deepInterviewQuestions: string[];
+    }>;
+  } | null>(null);
+
+  const toggleCompareCandidate = (id: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= 5) {
+        showToast('⚠️ Chỉ nên chọn tối đa 5 ứng viên để ma trận so sánh rõ ràng nhất.');
+        return prev;
+      }
+      return [...prev, id];
+    });
+  };
+
+  const handleRunComparison = async () => {
+    if (compareIds.length < 2) {
+      showToast('⚠️ Vui lòng chọn ít nhất 2 ứng viên (khuyến nghị 3–5 ứng viên) để AI so sánh.');
+      return;
+    }
+    const selectedApps = appList.filter((a) => compareIds.includes(a.id));
+    setComparing(true);
+    try {
+      const res = await fetch('/api/ai/compare-candidates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          candidates: selectedApps.map((a) => ({
+            id: a.id,
+            name: a.candidateName,
+            email: a.candidateEmail,
+            jobTitle: a.jobTitle,
+            cvName: a.cvUrl,
+          })),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        showToast(json?.message || 'Không thể tạo ma trận so sánh AI.');
+        return;
+      }
+      setComparisonResult(json.data);
+      setCompareModalOpen(true);
+    } catch {
+      showToast('Lỗi kết nối khi tạo ma trận so sánh AI.');
+    } finally {
+      setComparing(false);
+    }
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -282,15 +349,31 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
         </div>
 
         {/* Results Counter Bar */}
-        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-slate-400 pt-1 border-t border-gray-100 dark:border-slate-800/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-500 dark:text-slate-400 pt-1 border-t border-gray-100 dark:border-slate-800/80">
           <div>
             Hiển thị <span className="font-bold text-pink-600 dark:text-pink-400">{filteredApplications.length}</span> / {appList.length} hồ sơ ứng viên
           </div>
-          {searchQuery && (
-            <div className="italic text-gray-400">
-              Kết quả tìm kiếm cho: &quot;<span className="font-semibold text-gray-700 dark:text-slate-300">{searchQuery}</span>&quot;
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {compareIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setCompareIds([])}
+                className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-semibold cursor-pointer"
+              >
+                Bỏ chọn ({compareIds.length})
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={comparing || compareIds.length < 2}
+              onClick={handleRunComparison}
+              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-pink-600 hover:opacity-95 text-white font-bold shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {comparing
+                ? 'AI đang phân tích...'
+                : `📊 Ma trận so sánh AI (${compareIds.length}/5)`}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -298,6 +381,7 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
         <Table>
           <TableHeader>
             <TableRow className="bg-gray-50/80 dark:bg-slate-950">
+              <TableHead className="w-14 text-center font-bold text-gray-700 dark:text-slate-200">So sánh</TableHead>
               <TableHead className="w-20 text-center font-bold text-gray-700 dark:text-slate-200">Avatar</TableHead>
               <TableHead className="font-bold text-gray-700 dark:text-slate-200">Tên</TableHead>
               <TableHead className="font-bold text-gray-700 dark:text-slate-200">Email</TableHead>
@@ -311,7 +395,7 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
           <TableBody>
             {filteredApplications.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12 text-gray-500 dark:text-slate-400 text-sm">
+                <TableCell colSpan={8} className="text-center py-12 text-gray-500 dark:text-slate-400 text-sm">
                   <div className="max-w-xs mx-auto text-center space-y-2">
                     <p className="font-bold text-base text-gray-700 dark:text-slate-300">Không tìm thấy hồ sơ ứng viên</p>
                     <p className="text-xs">Không có ứng viên nào khớp với tiêu chí tìm kiếm hoặc bộ lọc hiện tại.</p>
@@ -327,6 +411,15 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
             ) : (
               filteredApplications.map((app) => (
                 <TableRow key={app.id} className="hover:bg-gray-50/60 transition-colors dark:bg-slate-950">
+                  <TableCell className="text-center py-3">
+                    <input
+                      type="checkbox"
+                      checked={compareIds.includes(app.id)}
+                      onChange={() => toggleCompareCandidate(app.id)}
+                      aria-label={`Chọn ${app.candidateName} để so sánh AI`}
+                      className="w-4 h-4 accent-pink-600 cursor-pointer"
+                    />
+                  </TableCell>
                   {/* 1. Avatar (Clickable with options to change / delete) */}
                   <TableCell className="text-center py-3">
                     <button
@@ -693,6 +786,166 @@ export const ApplicationTable: React.FC<ApplicationTableProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* AI CANDIDATE COMPARISON MATRIX MODAL */}
+      {compareModalOpen && comparisonResult && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-indigo-200 dark:border-slate-800 max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-indigo-50/80 to-pink-50/60 dark:from-slate-900 dark:to-slate-900">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold uppercase mb-1">
+                  AI Decision Matrix · {comparisonResult.rows.length} ứng viên
+                </span>
+                <h3 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white">
+                  📊 Ma Trận So Sánh Ứng Viên &amp; Gợi Ý Phỏng Vấn Chuyên Sâu
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const dateStamp = new Date().toISOString().slice(0, 10);
+                    exportToExcel(`ma-tran-so-sanh-ung-vien-${dateStamp}.xls`, [
+                      {
+                        name: 'Ma_tran_so_sanh',
+                        headers: [
+                          'Ứng viên',
+                          'Vị trí ứng tuyển',
+                          'Điểm phù hợp AI',
+                          'Kỹ năng cốt lõi',
+                          'Kinh nghiệm thực tế',
+                          'Điểm yếu cần lưu ý',
+                          'Câu hỏi phỏng vấn 1',
+                          'Câu hỏi phỏng vấn 2',
+                          'Câu hỏi phỏng vấn 3',
+                        ],
+                        rows: comparisonResult.rows.map((r) => [
+                          r.name,
+                          r.jobTitle,
+                          r.fitScore,
+                          r.coreSkills.join(', '),
+                          r.practicalExperience,
+                          r.weaknessesToNote,
+                          r.deepInterviewQuestions[0] || '',
+                          r.deepInterviewQuestions[1] || '',
+                          r.deepInterviewQuestions[2] || '',
+                        ]),
+                      },
+                    ]);
+                    showToast('📥 Đã xuất file Excel Ma trận so sánh ứng viên!');
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  📥 Xuất Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompareModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-bold cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1 space-y-5">
+              {/* Executive AI Summary */}
+              <div className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 text-xs sm:text-sm space-y-1">
+                <div className="font-extrabold text-indigo-800 dark:text-indigo-300 flex items-center gap-2">
+                  <span>🧠</span>
+                  <span>Khuyến nghị từ AI (Đề xuất ưu tiên: {comparisonResult.recommendedCandidateName})</span>
+                </div>
+                <p className="text-gray-700 dark:text-slate-200 leading-relaxed">{comparisonResult.summary}</p>
+              </div>
+
+              {/* Comparison Table */}
+              <div className="overflow-x-auto rounded-2xl border border-gray-200 dark:border-slate-800">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-gray-50 dark:bg-slate-800/80 border-b border-gray-200 dark:border-slate-700 text-[11px] font-bold text-gray-600 dark:text-slate-300 uppercase">
+                      <th className="py-3 px-4">Ứng viên</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Điểm AI</th>
+                      <th className="py-3 px-4">Kỹ năng cốt lõi</th>
+                      <th className="py-3 px-4">Kinh nghiệm thực tế</th>
+                      <th className="py-3 px-4">Điểm yếu cần lưu ý</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                    {comparisonResult.rows.map((row) => (
+                      <tr key={row.id} className="align-top hover:bg-gray-50/50 dark:hover:bg-slate-800/40">
+                        <td className="py-3.5 px-4 font-bold text-gray-900 dark:text-white whitespace-nowrap">
+                          <div>{row.name}</div>
+                          <div className="text-[11px] font-normal text-gray-500">{row.jobTitle}</div>
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span className="px-2.5 py-1 rounded-full bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 font-black border border-pink-200 dark:border-pink-800">
+                            {row.fitScore}/100
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex flex-wrap gap-1">
+                            {row.coreSkills.map((sk, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 font-semibold text-[11px]"
+                              >
+                                {sk}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-gray-700 dark:text-slate-300 leading-relaxed min-w-[200px]">
+                          {row.practicalExperience}
+                        </td>
+                        <td className="py-3.5 px-4 text-amber-800 dark:text-amber-300 leading-relaxed min-w-[200px]">
+                          {row.weaknessesToNote}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* 3 Deep Interview Questions per Candidate */}
+              <div className="space-y-3">
+                <h4 className="text-sm font-extrabold text-gray-900 dark:text-white">
+                  🎙️ 3 Câu hỏi phỏng vấn chuyên sâu riêng cho từng ứng viên
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {comparisonResult.rows.map((row) => (
+                    <div
+                      key={row.id}
+                      className="p-4 rounded-2xl bg-gray-50/80 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-gray-200/70 dark:border-slate-700 pb-2">
+                        <span className="font-extrabold text-gray-900 dark:text-white">{row.name}</span>
+                        <span className="text-[11px] font-bold text-pink-600 dark:text-pink-400">
+                          {row.fitScore}/100
+                        </span>
+                      </div>
+                      <ol className="list-decimal pl-4 space-y-1.5 text-gray-700 dark:text-slate-300 leading-relaxed">
+                        {row.deepInterviewQuestions.map((q, qIdx) => (
+                          <li key={qIdx}>{q}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-3.5 border-t border-gray-100 dark:border-slate-800 flex justify-end bg-gray-50/70 dark:bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setCompareModalOpen(false)}
+                className="px-5 py-2 rounded-xl bg-gray-900 dark:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </>
