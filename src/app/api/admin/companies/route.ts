@@ -76,6 +76,9 @@ export async function GET() {
       industry: u.industry || 'Công nghệ thông tin',
       isVerified: u.isVerified !== undefined ? u.isVerified : true,
       email: u.email,
+      licenseNumber: u.licenseNumber || '',
+      licenseFileUrl: u.licenseFileUrl || '',
+      representativeName: u.fullName || '',
       totalJobs: Math.max(1, Math.floor(totalJobs / (recruiters.length || 1))),
       recruiterTermsConsent: u.recruiterTermsConsent
         ? {

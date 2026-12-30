@@ -9,6 +9,42 @@ export default function CompaniesPage() {
   const { companies, loading, error, refresh } = useAdmin();
   const [search, setSearch] = useState('');
   const [filterVerified, setFilterVerified] = useState<'all' | 'verified' | 'unverified'>('all');
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [licenseModalComp, setLicenseModalComp] = useState<any | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const handleToggleVerify = async (comp: any) => {
+    const nextVerified = !Boolean(comp.isVerified);
+    setUpdatingId(comp.id);
+    try {
+      const res = await fetch('/api/admin/companies', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: comp.userId || comp.id,
+          isVerified: nextVerified,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json?.success) {
+        setToastMsg(
+          nextVerified
+            ? `✅ Đã duyệt Tích xanh cho "${comp.companyName}"`
+            : `⚠️ Đã thu hồi xác thực của "${comp.companyName}"`
+        );
+        setTimeout(() => setToastMsg(null), 3000);
+        refresh();
+      } else {
+        setToastMsg(`❌ ${json?.message || 'Không thể cập nhật trạng thái xác thực.'}`);
+        setTimeout(() => setToastMsg(null), 3000);
+      }
+    } catch {
+      setToastMsg('❌ Lỗi kết nối khi cập nhật xác thực doanh nghiệp.');
+      setTimeout(() => setToastMsg(null), 3000);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const filteredCompanies = useMemo(() => {
     return (companies || []).filter((comp: any) => {
@@ -167,19 +203,52 @@ export default function CompaniesPage() {
                     </td>
 
                     <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                      <div className="inline-flex flex-col items-end gap-1">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                          ✓ Đã xác thực
-                        </span>
-                        {comp.recruiterTermsConsent?.accepted ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                            ✓ Đã đồng ý ĐK NTD ({comp.recruiterTermsConsent.policyVersion || 'v1.0'})
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                            ✗ Chưa đồng ý ĐK NTD
-                          </span>
-                        )}
+                      <div className="inline-flex flex-col items-end gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {comp.isVerified ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              ✓ Đã xác thực
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                              ⏳ Chờ duyệt eKYC
+                            </span>
+                          )}
+                          {comp.recruiterTermsConsent?.accepted ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                              ✓ Đã đồng ý ĐK NTD ({comp.recruiterTermsConsent.policyVersion || 'v1.0'})
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                              ✗ Chưa đồng ý ĐK NTD
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setLicenseModalComp(comp)}
+                            className="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 text-gray-700 dark:text-slate-200 text-[10px] font-bold cursor-pointer"
+                          >
+                            📄 Giấy phép
+                          </button>
+                          <button
+                            type="button"
+                            disabled={updatingId === comp.id}
+                            onClick={() => handleToggleVerify(comp)}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer disabled:opacity-50 ${
+                              comp.isVerified
+                                ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-600 hover:text-white'
+                                : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            }`}
+                          >
+                            {updatingId === comp.id
+                              ? '...'
+                              : comp.isVerified
+                              ? 'Thu hồi'
+                              : '✓ Duyệt Tích xanh'}
+                          </button>
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -189,6 +258,71 @@ export default function CompaniesPage() {
           </table>
         </div>
       </div>
+
+      {licenseModalComp && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-slate-800 max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-gray-100 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+                  Hồ sơ pháp lý eKYC: {licenseModalComp.companyName}
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">{licenseModalComp.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLicenseModalComp(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="text-xs space-y-2">
+              <div><strong>Mã số thuế:</strong> {licenseModalComp.taxCode || 'Chưa cập nhật'}</div>
+              <div><strong>Số ĐKKD:</strong> {licenseModalComp.licenseNumber || 'Chưa cập nhật'}</div>
+              <div><strong>Người đại diện:</strong> {licenseModalComp.representativeName || 'Chưa cập nhật'}</div>
+              <div><strong>Địa chỉ:</strong> {licenseModalComp.location || 'Chưa cập nhật'}</div>
+              {licenseModalComp.licenseFileUrl ? (
+                <div className="pt-2">
+                  {String(licenseModalComp.licenseFileUrl).startsWith('data:image') ? (
+                    <img
+                      src={licenseModalComp.licenseFileUrl}
+                      alt="Giấy phép ĐKKD"
+                      className="max-h-56 rounded-xl border border-gray-200 dark:border-slate-700 object-contain bg-white"
+                    />
+                  ) : (
+                    <a
+                      href={licenseModalComp.licenseFileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-bold"
+                    >
+                      📄 Mở tệp ĐKKD ({licenseModalComp.licenseFileUrl})
+                    </a>
+                  )}
+                </div>
+              ) : (
+                <p className="text-amber-600 font-semibold">Chưa có tệp ĐKKD đính kèm.</p>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-gray-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setLicenseModalComp(null)}
+                className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-slate-800 text-xs font-bold cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toastMsg && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-2.5 rounded-full shadow-2xl text-xs font-bold">
+          {toastMsg}
+        </div>
+      )}
     </div>
   );
 }

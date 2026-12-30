@@ -37,6 +37,14 @@ export const adminMenu: NavigationItem[] = [
     ],
   },
   {
+    title: 'Quản lý đơn ứng tuyển',
+    href: '/admin-applications',
+    iconName: 'Users',
+    children: [
+      { title: 'Tất cả đơn ứng tuyển', href: '/admin-applications', iconName: 'Users' },
+    ],
+  },
+  {
     title: 'Quản lý Chatbox',
     href: '/admin-chatbox',
     iconName: 'MessageSquare',
@@ -54,6 +62,7 @@ export const adminMenu: NavigationItem[] = [
       { title: 'Cấu hình AI & Guardrail', href: '/admin-ai-config', iconName: 'LayoutDashboard' },
       { title: 'Thống kê nạp VIP', href: '/admin-vip-stats', iconName: 'CreditCard' },
       { title: 'Dự báo rủi ro nạp VIP', href: '/admin-vip-risks', iconName: 'CreditCard' },
+      { title: 'Quản lý Ví & Hoàn tiền', href: '/admin-wallets', iconName: 'CreditCard' },
       { title: 'Nhật ký Bảo mật', href: '/admin-audit-log', iconName: 'UserCheck' },
     ],
   },
