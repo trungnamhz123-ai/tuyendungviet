@@ -265,6 +265,74 @@ export async function createVipTransaction(input: {
   }
 }
 
+export interface ActiveVipSummary {
+  transactionCode: string;
+  packageId: string;
+  packageName: string;
+  cycleLabel: string;
+  paymentMethod: string;
+  finalPrice: number;
+  activatedAt: string;
+  expiresAt: string;
+  remainingDays: number;
+  isActive: boolean;
+}
+
+export function getCycleDurationDays(cycleLabel: string, packageId: string): number {
+  const lower = (cycleLabel || '').toLowerCase();
+  if (lower.includes('năm') || packageId.includes('YEAR')) return 365;
+  if (lower.includes('7')) return 7;
+  return 30;
+}
+
+export function buildActiveVipSummary(t: {
+  transactionCode: string;
+  packageId: string;
+  packageName: string;
+  cycleLabel: string;
+  paymentMethod: string;
+  finalPrice: number;
+  createdAt: string;
+}): ActiveVipSummary {
+  const days = getCycleDurationDays(t.cycleLabel, t.packageId);
+  const startMs = new Date(t.createdAt).getTime();
+  const expMs = startMs + days * 24 * 60 * 60 * 1000;
+  const remainingDays = Math.max(0, Math.ceil((expMs - Date.now()) / (24 * 60 * 60 * 1000)));
+  return {
+    transactionCode: t.transactionCode,
+    packageId: t.packageId,
+    packageName: t.packageName,
+    cycleLabel: t.cycleLabel,
+    paymentMethod: t.paymentMethod,
+    finalPrice: t.finalPrice,
+    activatedAt: t.createdAt,
+    expiresAt: new Date(expMs).toISOString(),
+    remainingDays,
+    isActive: remainingDays > 0,
+  };
+}
+
+export function getUserVipSummary(email: string, allTransactions: VipTransactionRecord[]) {
+  const emailLower = (email || '').trim().toLowerCase();
+  const userTransactions = allTransactions.filter(
+    (t) => t.userEmail.toLowerCase() === emailLower
+  );
+  const activePackages = userTransactions
+    .filter((t) => t.status === 'COMPLETED')
+    .map(buildActiveVipSummary)
+    .filter((pkg) => pkg.isActive);
+  const activeVip = activePackages[0] || null;
+  const latestTransaction = userTransactions[0] || null;
+
+  return {
+    hasActiveVip: activePackages.length > 0,
+    activeVip,
+    activePackages,
+    latestTransaction,
+    userTransactions,
+  };
+}
+
 export async function cancelActivePackagesForUser(
   userEmail: string,
   role: 'Recruiter' | 'Candidate',

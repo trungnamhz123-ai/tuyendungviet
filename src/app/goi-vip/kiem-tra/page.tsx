@@ -82,10 +82,22 @@ export default function KiemTraGoiVipPage() {
     loadVipStatus(current?.email);
   }, [loadVipStatus]);
 
-  const matchedPkg =
-    activeVip && activeVip.packageId in RECRUITER_PACKAGES
-      ? RECRUITER_PACKAGES[activeVip.packageId as RecruiterPackageId]
-      : null;
+  const matchedPkg = (() => {
+    if (!activeVip) return null;
+    if (activeVip.packageId in RECRUITER_PACKAGES) {
+      return RECRUITER_PACKAGES[activeVip.packageId as RecruiterPackageId];
+    }
+    const idLower = String(activeVip.packageId || '').toLowerCase();
+    const nameLower = String(activeVip.packageName || '').toLowerCase();
+    return (
+      Object.values(RECRUITER_PACKAGES).find(
+        (p) =>
+          idLower.includes(p.id.toLowerCase()) ||
+          nameLower.includes(p.id.toLowerCase()) ||
+          nameLower.includes(p.name.toLowerCase())
+      ) || null
+    );
+  })();
 
   const isRecruiter = user?.role === 'Recruiter';
 

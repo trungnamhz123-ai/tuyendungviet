@@ -62,6 +62,27 @@ interface UserFullDetails {
     revokedAt?: string | null;
     policyVersion?: string;
   } | null;
+  vipSummary?: {
+    hasActiveVip: boolean;
+    activeVip?: {
+      transactionCode: string;
+      packageId: string;
+      packageName: string;
+      cycleLabel: string;
+      finalPrice: number;
+      activatedAt: string;
+      expiresAt: string;
+      remainingDays: number;
+    } | null;
+    recentTransactions?: Array<{
+      transactionCode: string;
+      packageName: string;
+      finalPrice: number;
+      status: string;
+      createdAt: string;
+      note?: string;
+    }>;
+  };
   jobsCount?: number;
   applicationsCount?: number;
   createdAt?: string | null;
@@ -424,6 +445,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
               <TableHead>Email tài khoản</TableHead>
               <TableHead>Phân loại vai trò</TableHead>
               <TableHead>Điều khoản AI</TableHead>
+              <TableHead>Gói VIP</TableHead>
               <TableHead>Ngày đăng ký</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-right">Quản lý / Phân quyền</TableHead>
@@ -432,7 +454,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
           <TableBody>
             {filteredUsers.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-gray-400 dark:text-slate-500 text-xs">
+                <TableCell colSpan={8} className="text-center py-8 text-gray-400 dark:text-slate-500 text-xs">
                   Không tìm thấy người dùng nào phù hợp với bộ lọc.
                 </TableCell>
               </TableRow>
@@ -498,6 +520,31 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                       )
                     ) : (
                       <span className="text-xs text-gray-400">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {user.role === 'Admin' ? (
+                      <span className="text-xs text-gray-400">—</span>
+                    ) : user.vipStatus?.hasActiveVip && user.vipStatus.activeVip ? (
+                      <div className="inline-flex flex-col">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800 w-fit">
+                          👑 {user.vipStatus.activeVip.packageName}
+                        </span>
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
+                          Còn {user.vipStatus.activeVip.remainingDays} ngày (hết hạn {formatDate(user.vipStatus.activeVip.expiresAt)})
+                        </span>
+                      </div>
+                    ) : user.vipStatus?.latestTransaction ? (
+                      <div className="inline-flex flex-col">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border border-gray-200 dark:border-slate-700 w-fit">
+                          {user.vipStatus.latestTransaction.status === 'CANCELLED' ? 'Đã hủy' : 'Hết hạn / Lỗi'}
+                        </span>
+                        <span className="text-[10px] text-gray-400 mt-0.5 truncate max-w-[140px]">
+                          {user.vipStatus.latestTransaction.packageName}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-gray-400">Chưa mua gói</span>
                     )}
                   </TableCell>
                   <TableCell className="text-xs text-gray-500 dark:text-slate-400">{formatDate(user.createdAt)}</TableCell>
@@ -795,6 +842,85 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                         </div>
                       ) : (
                         <span className="text-gray-500 block">Ứng viên chưa tải CV lên hệ thống.</span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* VIP Package Status */}
+                  {userDetails.role !== 'Admin' && (
+                    <div className="p-4 rounded-2xl bg-gradient-to-br from-pink-50/60 to-amber-50/40 dark:from-slate-800/80 dark:to-slate-800/60 border border-pink-100 dark:border-slate-700 space-y-2.5">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <h4 className="font-extrabold text-sm text-pink-900 dark:text-pink-300">
+                          👑 Tình trạng Gói VIP &amp; Lịch sử đăng ký
+                        </h4>
+                        {userDetails.vipSummary?.hasActiveVip && userDetails.vipSummary.activeVip ? (
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            ✓ Đang dùng: {userDetails.vipSummary.activeVip.packageName} · Còn{' '}
+                            {userDetails.vipSummary.activeVip.remainingDays} ngày
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300">
+                            Chưa có gói VIP đang hoạt động
+                          </span>
+                        )}
+                      </div>
+
+                      {userDetails.vipSummary?.activeVip && (
+                        <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-pink-100 dark:border-slate-700 text-xs flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-gray-900 dark:text-white">
+                              {userDetails.vipSummary.activeVip.packageName} ({userDetails.vipSummary.activeVip.cycleLabel})
+                            </div>
+                            <div className="text-[11px] text-gray-500">
+                              Mã GD: {userDetails.vipSummary.activeVip.transactionCode} · Kích hoạt:{' '}
+                              {new Date(userDetails.vipSummary.activeVip.activatedAt).toLocaleDateString('vi-VN')}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-extrabold text-pink-600 dark:text-pink-400">
+                              {userDetails.vipSummary.activeVip.finalPrice.toLocaleString('vi-VN')}đ
+                            </div>
+                            <div className="text-[11px] text-gray-500">
+                              Hết hạn: {new Date(userDetails.vipSummary.activeVip.expiresAt).toLocaleDateString('vi-VN')}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {userDetails.vipSummary?.recentTransactions && userDetails.vipSummary.recentTransactions.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[11px] font-bold text-gray-500 dark:text-slate-400">
+                            Giao dịch gói VIP gần nhất:
+                          </div>
+                          {userDetails.vipSummary.recentTransactions.map((tx) => (
+                            <div
+                              key={tx.transactionCode}
+                              className="text-[11px] flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-gray-100 dark:border-slate-700"
+                            >
+                              <span className="font-semibold text-gray-800 dark:text-slate-200">
+                                {tx.packageName} <span className="font-mono text-gray-400">({tx.transactionCode})</span>
+                              </span>
+                              <span className="text-gray-500">
+                                {tx.finalPrice.toLocaleString('vi-VN')}đ ·{' '}
+                                <strong
+                                  className={
+                                    tx.status === 'COMPLETED'
+                                      ? 'text-emerald-600'
+                                      : tx.status === 'CANCELLED'
+                                      ? 'text-amber-600'
+                                      : 'text-rose-600'
+                                  }
+                                >
+                                  {tx.status === 'COMPLETED'
+                                    ? 'Hoàn tất'
+                                    : tx.status === 'CANCELLED'
+                                    ? 'Đã hủy'
+                                    : tx.status}
+                                </strong>
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       )}
                     </div>
                   )}

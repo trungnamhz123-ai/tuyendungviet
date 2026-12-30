@@ -35,6 +35,25 @@ export interface User {
     revokedAt?: string | null;
     policyVersion?: string;
   };
+  /** Trạng thái gói VIP hiện tại của tài khoản (Admin theo dõi) */
+  vipStatus?: {
+    hasActiveVip: boolean;
+    activeVip?: {
+      transactionCode: string;
+      packageId: string;
+      packageName: string;
+      cycleLabel: string;
+      activatedAt: string;
+      expiresAt: string;
+      remainingDays: number;
+    } | null;
+    latestTransaction?: {
+      transactionCode: string;
+      packageName: string;
+      status: string;
+      createdAt: string;
+    } | null;
+  };
 }
 
 export interface RecruiterProfile {

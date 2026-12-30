@@ -4,6 +4,7 @@ import { UserModel, IUserDocument } from '@/lib/db/models/User';
 import { mockUsers } from '@/features/admin/data/mockAdmin';
 import { requireAdmin } from '@/lib/auth/adminGuard';
 import { appendAuditLog } from '@/lib/admin/auditLog';
+import { listVipTransactions, getUserVipSummary } from '@/lib/vip/transactionsStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,34 +25,51 @@ export async function GET(request: Request) {
       users = await UserModel.find({}).sort({ createdAt: -1 });
     }
 
-    const data = users.map((u: IUserDocument) => ({
-      id: u._id ? u._id.toString() : '',
-      email: u.email,
-      role: u.role,
-      status: u.status,
-      allowedPortals: u.allowedPortals ?? undefined,
-      aiConsent: u.aiConsent
-        ? {
-            accepted: Boolean(u.aiConsent.accepted),
-            acceptedAt: u.aiConsent.acceptedAt ? new Date(u.aiConsent.acceptedAt).toISOString() : null,
-            revokedAt: u.aiConsent.revokedAt ? new Date(u.aiConsent.revokedAt).toISOString() : null,
-            policyVersion: u.aiConsent.policyVersion || 'v3.4',
-          }
-        : { accepted: false, acceptedAt: null, revokedAt: null, policyVersion: 'v3.4' },
-      recruiterTermsConsent: u.recruiterTermsConsent
-        ? {
-            accepted: Boolean(u.recruiterTermsConsent.accepted),
-            acceptedAt: u.recruiterTermsConsent.acceptedAt
-              ? new Date(u.recruiterTermsConsent.acceptedAt).toISOString()
-              : null,
-            revokedAt: u.recruiterTermsConsent.revokedAt
-              ? new Date(u.recruiterTermsConsent.revokedAt).toISOString()
-              : null,
-            policyVersion: u.recruiterTermsConsent.policyVersion || 'v1.0',
-          }
-        : { accepted: false, acceptedAt: null, revokedAt: null, policyVersion: 'v1.0' },
-      createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : new Date().toISOString(),
-    }));
+    const { transactions: allVipTransactions } = await listVipTransactions();
+
+    const data = users.map((u: IUserDocument) => {
+      const vipSummary = getUserVipSummary(u.email, allVipTransactions);
+      return {
+        id: u._id ? u._id.toString() : '',
+        email: u.email,
+        role: u.role,
+        status: u.status,
+        allowedPortals: u.allowedPortals ?? undefined,
+        aiConsent: u.aiConsent
+          ? {
+              accepted: Boolean(u.aiConsent.accepted),
+              acceptedAt: u.aiConsent.acceptedAt ? new Date(u.aiConsent.acceptedAt).toISOString() : null,
+              revokedAt: u.aiConsent.revokedAt ? new Date(u.aiConsent.revokedAt).toISOString() : null,
+              policyVersion: u.aiConsent.policyVersion || 'v3.4',
+            }
+          : { accepted: false, acceptedAt: null, revokedAt: null, policyVersion: 'v3.4' },
+        recruiterTermsConsent: u.recruiterTermsConsent
+          ? {
+              accepted: Boolean(u.recruiterTermsConsent.accepted),
+              acceptedAt: u.recruiterTermsConsent.acceptedAt
+                ? new Date(u.recruiterTermsConsent.acceptedAt).toISOString()
+                : null,
+              revokedAt: u.recruiterTermsConsent.revokedAt
+                ? new Date(u.recruiterTermsConsent.revokedAt).toISOString()
+                : null,
+              policyVersion: u.recruiterTermsConsent.policyVersion || 'v1.0',
+            }
+          : { accepted: false, acceptedAt: null, revokedAt: null, policyVersion: 'v1.0' },
+        vipStatus: {
+          hasActiveVip: vipSummary.hasActiveVip,
+          activeVip: vipSummary.activeVip,
+          latestTransaction: vipSummary.latestTransaction
+            ? {
+                transactionCode: vipSummary.latestTransaction.transactionCode,
+                packageName: vipSummary.latestTransaction.packageName,
+                status: vipSummary.latestTransaction.status,
+                createdAt: vipSummary.latestTransaction.createdAt,
+              }
+            : null,
+        },
+        createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : new Date().toISOString(),
+      };
+    });
 
     return NextResponse.json({
       success: true,

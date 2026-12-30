@@ -3,6 +3,7 @@ import { dbConnect } from '@/lib/db/mongodb';
 import { UserModel } from '@/lib/db/models/User';
 import { JobModel } from '@/lib/db/models/Job';
 import { ApplicationModel } from '@/lib/db/models/Application';
+import { listVipTransactions, getUserVipSummary } from '@/lib/vip/transactionsStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,10 +33,12 @@ export async function GET(
     }
 
     const emailRegex = new RegExp(`^${String(user.email).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    const [jobsCount, applicationsCount] = await Promise.all([
+    const [jobsCount, applicationsCount, vipRes] = await Promise.all([
       JobModel.countDocuments({ $or: [{ postedBy: emailRegex }, { companyName: user.companyName || '__NONE__' }] }),
       ApplicationModel.countDocuments({ candidateEmail: emailRegex }),
+      listVipTransactions(),
     ]);
+    const vipSummary = getUserVipSummary(String(user.email), vipRes.transactions);
 
     return NextResponse.json({
       success: true,
@@ -69,6 +72,11 @@ export async function GET(
         aiConsent: user.aiConsent || { accepted: false, policyVersion: 'v3.4' },
         recruiterTermsConsent: user.recruiterTermsConsent || { accepted: false, policyVersion: 'v1.0' },
         aiEvaluation: user.aiEvaluation || null,
+        vipSummary: {
+          hasActiveVip: vipSummary.hasActiveVip,
+          activeVip: vipSummary.activeVip,
+          recentTransactions: vipSummary.userTransactions.slice(0, 5),
+        },
         // Hoạt động
         jobsCount,
         applicationsCount,
