@@ -294,16 +294,18 @@ function TuyenDungContent() {
 
       {/* ── NAVBAR NHÀ TUYỂN DỤNG THỐNG NHẤT (STITCH RECRUITER HUB) ── */}
       <nav className="fixed top-0 inset-x-0 z-50 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-b border-pink-100/80 dark:border-slate-800 shadow-[0_4px_20px_-2px_rgba(244,114,182,0.08),0_1px_3px_rgba(30,41,59,0.04)] transition-colors duration-300">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 xl:gap-4">
           
           {/* Brand Logo */}
-          <BrandLogo variant="recruiter" subtitle="Recruiter Hub" href="/tuyen-dung" />
+          <div className="shrink-0">
+            <BrandLogo variant="recruiter" subtitle="Recruiter Hub" href="/tuyen-dung" />
+          </div>
 
           {/* Center Pill Tabs Bar */}
-          <div className="hidden lg:flex items-center bg-pink-50/80 dark:bg-slate-800/80 rounded-full p-1 gap-1 border border-pink-100/80 dark:border-slate-700/60">
+          <div className="hidden lg:flex items-center bg-pink-50/80 dark:bg-slate-800/80 rounded-full p-1 gap-0.5 xl:gap-1 border border-pink-100/80 dark:border-slate-700/60 min-w-0 max-w-full overflow-x-auto">
             <button
               onClick={() => handleTabChange('overview')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              className={`shrink-0 whitespace-nowrap px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold transition-all ${
                 activeTab === 'overview'
                   ? 'bg-pink-600 text-white shadow-[0_2px_10px_rgba(219,39,119,0.28)]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-400'
@@ -314,7 +316,7 @@ function TuyenDungContent() {
 
             <button
               onClick={() => handleTabChange('jobs')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              className={`shrink-0 whitespace-nowrap px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold transition-all ${
                 activeTab === 'jobs'
                   ? 'bg-pink-600 text-white shadow-[0_2px_10px_rgba(219,39,119,0.28)]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-400'
@@ -325,7 +327,7 @@ function TuyenDungContent() {
 
             <button
               onClick={() => handleTabChange('create')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              className={`shrink-0 whitespace-nowrap px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold transition-all ${
                 activeTab === 'create'
                   ? 'bg-pink-600 text-white shadow-[0_2px_10px_rgba(219,39,119,0.28)]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-400'
@@ -336,7 +338,7 @@ function TuyenDungContent() {
 
             <button
               onClick={() => handleTabChange('applications')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              className={`shrink-0 whitespace-nowrap px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold transition-all ${
                 activeTab === 'applications'
                   ? 'bg-pink-600 text-white shadow-[0_2px_10px_rgba(219,39,119,0.28)]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-400'
@@ -347,7 +349,7 @@ function TuyenDungContent() {
 
             <button
               onClick={() => handleTabChange('profile')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              className={`shrink-0 whitespace-nowrap px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold transition-all ${
                 activeTab === 'profile'
                   ? 'bg-pink-600 text-white shadow-[0_2px_10px_rgba(219,39,119,0.28)]'
                   : 'text-slate-600 dark:text-slate-300 hover:text-pink-600 dark:hover:text-pink-400'
@@ -358,7 +360,7 @@ function TuyenDungContent() {
 
             <Link
               href={hasActiveVip ? '/goi-vip/kiem-tra' : '/goi-vip/doanh-nghiep'}
-              className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-pink-600 dark:text-pink-400 hover:bg-white dark:hover:bg-slate-900 transition-all flex items-center gap-1 whitespace-nowrap"
+              className="shrink-0 whitespace-nowrap px-2.5 xl:px-3 py-1.5 rounded-full text-[11px] xl:text-xs font-semibold text-pink-600 dark:text-pink-400 hover:bg-white dark:hover:bg-slate-900 transition-all flex items-center gap-1"
             >
               <span>👑</span>
               <span>{hasActiveVip ? 'Quản lý Gói VIP' : 'Gói VIP'}</span>
