@@ -4,6 +4,7 @@ import { UserModel } from '@/lib/db/models/User';
 import { JobModel } from '@/lib/db/models/Job';
 import { ApplicationModel } from '@/lib/db/models/Application';
 import { listVipTransactions, getUserVipSummary } from '@/lib/vip/transactionsStore';
+import { getUserWallet } from '@/lib/vip/walletStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,10 +34,11 @@ export async function GET(
     }
 
     const emailRegex = new RegExp(`^${String(user.email).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
-    const [jobsCount, applicationsCount, vipRes] = await Promise.all([
+    const [jobsCount, applicationsCount, vipRes, wallet] = await Promise.all([
       JobModel.countDocuments({ $or: [{ postedBy: emailRegex }, { companyName: user.companyName || '__NONE__' }] }),
       ApplicationModel.countDocuments({ candidateEmail: emailRegex }),
       listVipTransactions(),
+      getUserWallet(String(user.email)),
     ]);
     const vipSummary = getUserVipSummary(String(user.email), vipRes.transactions);
 
@@ -77,6 +79,7 @@ export async function GET(
           activeVip: vipSummary.activeVip,
           recentTransactions: vipSummary.userTransactions.slice(0, 5),
         },
+        wallet,
         // Hoạt động
         jobsCount,
         applicationsCount,

@@ -78,6 +78,24 @@ export interface IUserDocument extends Document {
     revokedAt?: Date | null;
     policyVersion?: string;
   } | null;
+  /** Ví tiền hoàn & Tài khoản ngân hàng liên kết */
+  walletBalance?: number;
+  bankAccount?: {
+    bankName?: string;
+    accountNumber?: string;
+    accountHolder?: string;
+    updatedAt?: Date | null;
+  } | null;
+  walletTransactions?: Array<{
+    id: string;
+    type: 'REFUND' | 'WITHDRAW' | 'ADJUST';
+    amount: number;
+    description: string;
+    referenceCode?: string;
+    status: 'COMPLETED' | 'PENDING_BANK' | 'WITHDRAWN';
+    bankInfo?: string;
+    createdAt: Date;
+  }>;
   /** Kết quả đánh giá CV & gợi ý việc làm bằng AI */
   aiEvaluation?: {
     usedProvider?: string;
@@ -182,6 +200,31 @@ const UserSchema = new Schema<IUserDocument>(
         policyVersion: { type: String, default: 'v1.0' },
       },
       default: { accepted: false, policyVersion: 'v1.0' },
+    },
+    walletBalance: { type: Number, default: 0 },
+    bankAccount: {
+      type: {
+        bankName: { type: String, default: '' },
+        accountNumber: { type: String, default: '' },
+        accountHolder: { type: String, default: '' },
+        updatedAt: { type: Date, default: null },
+      },
+      default: null,
+    },
+    walletTransactions: {
+      type: [
+        {
+          id: { type: String },
+          type: { type: String, enum: ['REFUND', 'WITHDRAW', 'ADJUST'] },
+          amount: { type: Number },
+          description: { type: String },
+          referenceCode: { type: String },
+          status: { type: String, enum: ['COMPLETED', 'PENDING_BANK', 'WITHDRAWN'] },
+          bankInfo: { type: String },
+          createdAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
     },
     aiEvaluation: {
       type: {

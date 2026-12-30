@@ -83,6 +83,24 @@ interface UserFullDetails {
       note?: string;
     }>;
   };
+  wallet?: {
+    walletBalance: number;
+    bankAccount: {
+      bankName: string;
+      accountNumber: string;
+      accountHolder: string;
+      updatedAt?: string | null;
+    } | null;
+    walletTransactions: Array<{
+      id: string;
+      type: string;
+      amount: number;
+      description: string;
+      status: string;
+      bankInfo?: string;
+      createdAt: string;
+    }>;
+  };
   jobsCount?: number;
   applicationsCount?: number;
   createdAt?: string | null;
@@ -125,11 +143,26 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
   const [detailError, setDetailError] = useState<string | null>(null);
   const [userDetails, setUserDetails] = useState<UserFullDetails | null>(null);
 
+  // Admin VIP intervention states
+  const [vipActionPkg, setVipActionPkg] = useState<string>('cand-pro|VIP Pro AI|1 Tháng|199000');
+  const [vipActionReason, setVipActionReason] = useState<string>('');
+  const [vipRefundToWallet, setVipRefundToWallet] = useState<boolean>(true);
+  const [vipRefundAmount, setVipRefundAmount] = useState<string>('');
+  const [vipActionLoading, setVipActionLoading] = useState<boolean>(false);
+  const [vipActionFeedback, setVipActionFeedback] = useState<string | null>(null);
+
   const handleInspectUser = async (u: User) => {
     setDetailModalOpen(true);
     setDetailLoading(true);
     setDetailError(null);
     setUserDetails(null);
+    setVipActionFeedback(null);
+    setVipActionReason('');
+    setVipActionPkg(
+      u.role === 'Recruiter'
+        ? 'basic|Gói Cơ Bản (NTD)|30 ngày|1500000'
+        : 'cand-pro|VIP Pro AI|1 Tháng|199000'
+    );
     try {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(u.id)}/details`);
       const json = await res.json();
@@ -137,11 +170,64 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
         setDetailError(json?.message || 'Không thể tải thông tin chi tiết tài khoản');
       } else {
         setUserDetails(json.data);
+        setVipRefundAmount(String(json.data?.vipSummary?.activeVip?.finalPrice ?? 0));
       }
     } catch {
       setDetailError('Lỗi kết nối máy chủ khi tra cứu tài khoản');
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  const handleAdminVipAction = async (action: 'activate' | 'cancel') => {
+    if (!userDetails) return;
+    setVipActionLoading(true);
+    setVipActionFeedback(null);
+    try {
+      const [packageId, packageName, cycleLabel, priceStr] = vipActionPkg.split('|');
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(userDetails.id)}/vip`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          action === 'activate'
+            ? {
+                action: 'activate',
+                packageId,
+                packageName,
+                cycleLabel,
+                price: Number(priceStr || 0),
+                reason: vipActionReason,
+              }
+            : {
+                action: 'cancel',
+                transactionCode: userDetails.vipSummary?.activeVip?.transactionCode,
+                refundToWallet: vipRefundToWallet,
+                refundAmount: Number(vipRefundAmount || 0),
+                reason: vipActionReason,
+              }
+        ),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setVipActionFeedback(`❌ ${json?.message || 'Không thể thực hiện thao tác gói VIP.'}`);
+        return;
+      }
+      setUserDetails((prev) =>
+        prev
+          ? {
+              ...prev,
+              vipSummary: json.data?.vipSummary || prev.vipSummary,
+              wallet: json.data?.wallet || prev.wallet,
+            }
+          : prev
+      );
+      setVipRefundAmount(String(json.data?.vipSummary?.activeVip?.finalPrice ?? 0));
+      setVipActionReason('');
+      setVipActionFeedback(`✅ ${json.message}`);
+    } catch {
+      setVipActionFeedback('❌ Lỗi kết nối máy chủ khi can thiệp gói VIP.');
+    } finally {
+      setVipActionLoading(false);
     }
   };
 
@@ -922,6 +1008,113 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                           ))}
                         </div>
                       )}
+
+                      {/* Ví tiền hoàn & Tài khoản ngân hàng */}
+                      <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-100 dark:border-slate-700 text-xs flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-gray-800 dark:text-slate-200">
+                            💰 Ví tiền hoàn:{' '}
+                            <span className="text-emerald-600 dark:text-emerald-400 font-black">
+                              {(userDetails.wallet?.walletBalance || 0).toLocaleString('vi-VN')}đ
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-gray-500 mt-0.5">
+                            {userDetails.wallet?.bankAccount?.accountNumber
+                              ? `🏦 TK nhận hoàn: ${userDetails.wallet.bankAccount.bankName} · ${userDetails.wallet.bankAccount.accountNumber} (${userDetails.wallet.bankAccount.accountHolder})`
+                              : '🏦 Chưa liên kết TK ngân hàng (tiền hoàn sẽ lưu giữ tại Ví)'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Admin Can thiệp đăng ký / hủy gói VIP */}
+                      <div className="pt-2 border-t border-pink-100 dark:border-slate-700 space-y-2.5">
+                        <div className="text-[11px] font-extrabold text-gray-700 dark:text-slate-200 uppercase">
+                          🛠️ Admin Can Thiệp Gói VIP (Khi người dùng / NTD gặp lỗi)
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <select
+                            value={vipActionPkg}
+                            onChange={(e) => setVipActionPkg(e.target.value)}
+                            className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-xs font-semibold"
+                          >
+                            {userDetails.role === 'Recruiter' ? (
+                              <>
+                                <option value="trial|Dùng Thử VIP (NTD)|7 ngày|199000">Dùng Thử VIP 7 ngày (199.000đ)</option>
+                                <option value="basic|Gói Cơ Bản (NTD)|30 ngày|1500000">Gói Cơ Bản 30 ngày (1.500.000đ)</option>
+                                <option value="pro|Gói Chuyên Nghiệp (NTD)|30 ngày|3200000">Gói Chuyên Nghiệp 30 ngày (3.200.000đ)</option>
+                                <option value="enterprise|Gói Doanh Nghiệp (NTD)|30 ngày|6500000">Gói Doanh Nghiệp 30 ngày (6.500.000đ)</option>
+                              </>
+                            ) : (
+                              <>
+                                <option value="cand-trial|Dùng Thử Ứng Viên|7 ngày|29000">Dùng Thử Ứng Viên 7 ngày (29.000đ)</option>
+                                <option value="cand-pro|VIP Pro AI|1 Tháng|199000">VIP Pro AI 1 Tháng (199.000đ)</option>
+                                <option value="cand-ultimate|VIP Ultimate|1 Tháng|499000">VIP Ultimate 1 Tháng (499.000đ)</option>
+                              </>
+                            )}
+                          </select>
+                          <input
+                            type="text"
+                            value={vipActionReason}
+                            onChange={(e) => setVipActionReason(e.target.value)}
+                            placeholder="Lý do can thiệp (ghi Audit Log)..."
+                            className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-xs"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={vipActionLoading}
+                            onClick={() => handleAdminVipAction('activate')}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {vipActionLoading ? 'Đang xử lý...' : '⚡ Admin Đăng ký / Kích hoạt gói này'}
+                          </button>
+
+                          {userDetails.vipSummary?.hasActiveVip && (
+                            <button
+                              type="button"
+                              disabled={vipActionLoading}
+                              onClick={() => handleAdminVipAction('cancel')}
+                              className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              ✕ Admin Hủy gói đang dùng
+                            </button>
+                          )}
+                        </div>
+
+                        {userDetails.vipSummary?.hasActiveVip && (
+                          <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-rose-100 dark:border-slate-700 text-[11px]">
+                            <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={vipRefundToWallet}
+                                onChange={(e) => setVipRefundToWallet(e.target.checked)}
+                                className="accent-pink-600"
+                              />
+                              <span>Hoàn tiền vào Ví khi Admin hủy gói</span>
+                            </label>
+                            {vipRefundToWallet && (
+                              <div className="flex items-center gap-1.5">
+                                <span>Số tiền hoàn (đ):</span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={vipRefundAmount}
+                                  onChange={(e) => setVipRefundAmount(e.target.value)}
+                                  className="w-28 px-2 py-1 rounded-lg border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 font-bold"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {vipActionFeedback && (
+                          <div className="text-xs font-semibold text-gray-800 dark:text-slate-200">
+                            {vipActionFeedback}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
 

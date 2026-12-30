@@ -41,6 +41,33 @@ export default function KiemTraGoiVipPage() {
     taxCode: '0315829410',
     email: '',
   });
+
+  // Refund Wallet & Linked Bank Account state
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [bankAccount, setBankAccount] = useState<{
+    bankName: string;
+    accountNumber: string;
+    accountHolder: string;
+  } | null>(null);
+  const [walletTransactions, setWalletTransactions] = useState<
+    Array<{
+      id: string;
+      type: string;
+      amount: number;
+      description: string;
+      status: string;
+      bankInfo?: string;
+      createdAt: string;
+    }>
+  >([]);
+  const [editingBank, setEditingBank] = useState(false);
+  const [bankForm, setBankForm] = useState({
+    bankName: 'Vietcombank',
+    accountNumber: '',
+    accountHolder: '',
+  });
+  const [savingWallet, setSavingWallet] = useState(false);
+
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -55,12 +82,28 @@ export default function KiemTraGoiVipPage() {
     }
     setLoading(true);
     try {
-      const res = await fetch(`/api/vip-transactions?email=${encodeURIComponent(email)}`);
+      const [res, walletRes] = await Promise.all([
+        fetch(`/api/vip-transactions?email=${encodeURIComponent(email)}`),
+        fetch(`/api/wallet?email=${encodeURIComponent(email)}`),
+      ]);
       const json = await res.json();
       if (json?.success && json.data) {
         setActiveVip(json.data.activeVip || null);
         setActivePackages(Array.isArray(json.data.activePackages) ? json.data.activePackages : []);
         setHistory(json.data.userTransactions || []);
+      }
+      const walletJson = await walletRes.json();
+      if (walletJson?.success && walletJson.data) {
+        setWalletBalance(Number(walletJson.data.walletBalance || 0));
+        setBankAccount(walletJson.data.bankAccount || null);
+        if (walletJson.data.bankAccount) {
+          setBankForm({
+            bankName: walletJson.data.bankAccount.bankName || 'Vietcombank',
+            accountNumber: walletJson.data.bankAccount.accountNumber || '',
+            accountHolder: walletJson.data.bankAccount.accountHolder || '',
+          });
+        }
+        setWalletTransactions(Array.isArray(walletJson.data.walletTransactions) ? walletJson.data.walletTransactions : []);
       }
     } catch { } finally {
       setLoading(false);
@@ -242,6 +285,63 @@ export default function KiemTraGoiVipPage() {
     e.preventDefault();
     setEditingVat(false);
     showToast('Đã lưu thông tin xuất hóa đơn VAT điện tử.');
+  };
+
+  const handleSaveBankAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.email) return;
+    setSavingWallet(true);
+    try {
+      const res = await fetch('/api/wallet', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          bankName: bankForm.bankName,
+          accountNumber: bankForm.accountNumber,
+          accountHolder: bankForm.accountHolder,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        showToast(json?.message || 'Không thể lưu tài khoản ngân hàng.');
+        return;
+      }
+      setBankAccount(json.data?.bankAccount || null);
+      setEditingBank(false);
+      showToast('Đã liên kết tài khoản ngân hàng nhận tiền hoàn thành công!');
+    } catch {
+      showToast('Lỗi kết nối khi lưu tài khoản ngân hàng.');
+    } finally {
+      setSavingWallet(false);
+    }
+  };
+
+  const handleWithdrawWallet = async () => {
+    if (!user?.email || walletBalance <= 0) return;
+    setSavingWallet(true);
+    try {
+      const res = await fetch('/api/wallet', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          action: 'withdraw',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        showToast(json?.message || 'Không thể rút tiền từ ví.');
+        return;
+      }
+      setWalletBalance(Number(json.data?.walletBalance || 0));
+      setWalletTransactions(Array.isArray(json.data?.walletTransactions) ? json.data.walletTransactions : []);
+      showToast(json.message || 'Đã rút tiền hoàn về tài khoản ngân hàng!');
+    } catch {
+      showToast('Lỗi kết nối khi rút tiền về ngân hàng.');
+    } finally {
+      setSavingWallet(false);
+    }
   };
 
   const handleSendVatEmail = async (tx: VipTransactionRecord) => {
@@ -684,6 +784,185 @@ export default function KiemTraGoiVipPage() {
                 </p>
               </section>
             )}
+
+            {/* Ví Tiền Hoàn & Liên Kết Tài Khoản Ngân Hàng */}
+            <section className="rounded-2xl bg-white dark:bg-[#1c2028]/75 border border-emerald-200/80 dark:border-[#5b4041]/40 p-6 shadow-xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 dark:border-[#5b4041]/30 pb-4">
+                <div>
+                  <h3 className="text-base sm:text-lg font-extrabold flex items-center gap-2">
+                    <span>💰</span> Ví Tiền Hoàn &amp; Tài Khoản Ngân Hàng
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-[#e3bdbf] mt-0.5">
+                    Tiền hoàn từ gói VIP bị lỗi hoặc do Quản trị viên hoàn trả sẽ được chuyển vào Ví này. Nếu chưa liên kết ngân hàng, số dư được lưu giữ an toàn tại Ví.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="px-4 py-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-right">
+                    <span className="block text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
+                      Số dư khả dụng
+                    </span>
+                    <span className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+                      {walletBalance.toLocaleString('vi-VN')}đ
+                    </span>
+                  </div>
+                  {bankAccount?.accountNumber && walletBalance > 0 && (
+                    <button
+                      type="button"
+                      disabled={savingWallet}
+                      onClick={handleWithdrawWallet}
+                      className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+                    >
+                      {savingWallet ? 'Đang chuyển...' : '💸 Rút về ngân hàng'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Cột trái: Tài khoản ngân hàng nhận tiền hoàn */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-bold flex items-center gap-1.5">
+                      <span>🏦</span> Tài khoản ngân hàng nhận tiền hoàn
+                    </h4>
+                    {bankAccount?.accountNumber && !editingBank && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingBank(true)}
+                        className="text-xs font-bold text-[#b10e6b] dark:text-[#ffb2b7] hover:underline cursor-pointer"
+                      >
+                        ✏️ Đổi tài khoản
+                      </button>
+                    )}
+                  </div>
+
+                  {bankAccount?.accountNumber && !editingBank ? (
+                    <div className="p-4 rounded-xl bg-gray-50 dark:bg-[#181c24] border border-emerald-200 dark:border-emerald-800/50 text-xs space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-gray-900 dark:text-white">{bankAccount.bankName}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                          ✓ Đã liên kết
+                        </span>
+                      </div>
+                      <div className="font-mono font-bold text-sm text-gray-800 dark:text-slate-200">
+                        {bankAccount.accountNumber}
+                      </div>
+                      <div className="text-gray-500 dark:text-[#e3bdbf]">
+                        Chủ tài khoản: <strong className="text-gray-800 dark:text-white">{bankAccount.accountHolder}</strong>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSaveBankAccount} className="p-4 rounded-xl bg-amber-50/40 dark:bg-[#181c24] border border-amber-200/80 dark:border-[#5b4041]/40 space-y-3 text-xs">
+                      {!bankAccount?.accountNumber && (
+                        <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                          ⚠️ Bạn chưa liên kết tài khoản ngân hàng. Nếu có tiền hoàn, hệ thống sẽ giữ tiền tại Ví cho tới khi bạn điền tài khoản nhận tiền.
+                        </p>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-500 mb-1">Ngân hàng</label>
+                          <select
+                            value={bankForm.bankName}
+                            onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })}
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0a0e16] border border-gray-200 dark:border-[#5b4041]/40 font-semibold"
+                          >
+                            <option value="Vietcombank">Vietcombank</option>
+                            <option value="Techcombank">Techcombank</option>
+                            <option value="MB Bank">MB Bank</option>
+                            <option value="BIDV">BIDV</option>
+                            <option value="VietinBank">VietinBank</option>
+                            <option value="ACB">ACB</option>
+                            <option value="VPBank">VPBank</option>
+                            <option value="TPBank">TPBank</option>
+                            <option value="Sacombank">Sacombank</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-500 mb-1">Số tài khoản</label>
+                          <input
+                            type="text"
+                            required
+                            value={bankForm.accountNumber}
+                            onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value })}
+                            placeholder="VD: 1029384756"
+                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0a0e16] border border-gray-200 dark:border-[#5b4041]/40 font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-500 mb-1">Tên chủ tài khoản (không dấu)</label>
+                        <input
+                          type="text"
+                          required
+                          value={bankForm.accountHolder}
+                          onChange={(e) => setBankForm({ ...bankForm, accountHolder: e.target.value })}
+                          placeholder="VD: TRAN TRUNG NAM"
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0a0e16] border border-gray-200 dark:border-[#5b4041]/40 uppercase"
+                        />
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        {editingBank && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingBank(false)}
+                            className="px-3.5 py-2 rounded-xl bg-gray-100 dark:bg-slate-800 text-xs font-bold cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                        )}
+                        <button
+                          type="submit"
+                          disabled={savingWallet}
+                          className="px-4 py-2 rounded-xl bg-[#b10e6b] hover:bg-[#930958] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {savingWallet ? 'Đang lưu...' : '🏦 Lưu tài khoản nhận tiền'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+
+                {/* Cột phải: Biến động Ví tiền hoàn */}
+                <div className="space-y-3">
+                  <h4 className="text-sm font-bold flex items-center gap-1.5">
+                    <span>📒</span> Lịch sử biến động Ví hoàn tiền
+                  </h4>
+                  {walletTransactions.length === 0 ? (
+                    <div className="p-5 rounded-xl bg-gray-50 dark:bg-[#181c24] border border-gray-200 dark:border-[#5b4041]/30 text-xs text-gray-500 dark:text-[#e3bdbf] text-center">
+                      Chưa có giao dịch hoàn tiền hoặc rút tiền nào trong Ví.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      {walletTransactions.map((wtx) => (
+                        <div
+                          key={wtx.id}
+                          className="p-3 rounded-xl bg-gray-50 dark:bg-[#181c24] border border-gray-200 dark:border-[#5b4041]/30 text-xs flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-gray-900 dark:text-white truncate">{wtx.description}</div>
+                            <div className="text-[11px] text-gray-500 dark:text-[#e3bdbf]">
+                              {new Date(wtx.createdAt).toLocaleString('vi-VN')}
+                              {wtx.bankInfo ? ` · ${wtx.bankInfo}` : ''}
+                            </div>
+                          </div>
+                          <div
+                            className={`font-black shrink-0 ${
+                              wtx.type === 'WITHDRAW'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            {wtx.type === 'WITHDRAW' ? '-' : '+'}
+                            {wtx.amount.toLocaleString('vi-VN')}đ
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
 
             {/* 2-Column: Payment Methods & VAT Billing Info */}
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
