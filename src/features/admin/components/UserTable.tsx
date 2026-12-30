@@ -220,20 +220,20 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
     switch (role) {
       case 'Admin':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold rounded-lg shadow-sm">
-            <span>🛡️</span> Admin (Quản trị)
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold rounded-lg shadow-sm whitespace-nowrap">
+            <span>🛡️</span> Admin
           </span>
         );
       case 'Recruiter':
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold rounded-lg shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold rounded-lg shadow-sm whitespace-nowrap">
             <span>🏢</span> Nhà Tuyển Dụng
           </span>
         );
       case 'Candidate':
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold rounded-lg shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold rounded-lg shadow-sm whitespace-nowrap">
             <span>👤</span> Ứng Viên
           </span>
         );
@@ -337,11 +337,11 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
       </div>
 
       {/* ── 2. TABS CHỌN 3 LOẠI NGƯỜI DÙNG & BỘ LỌC TÌM KIẾM ── */}
-      <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-gray-200/80 dark:border-slate-800 shadow-sm space-y-5">
+      <div className="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-3xl border border-gray-200/80 dark:border-slate-800 shadow-sm space-y-5">
         
         {/* Role Tabs Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 dark:border-slate-800 pb-4">
-          <div className="flex bg-gray-100/80 dark:bg-slate-800 p-1.5 rounded-2xl gap-1.5 border border-gray-200/50 dark:border-slate-700/50">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 border-b border-gray-100 dark:border-slate-800 pb-4">
+          <div className="flex flex-wrap bg-gray-100/80 dark:bg-slate-800 p-1.5 rounded-2xl gap-1.5 border border-gray-200/50 dark:border-slate-700/50">
             <button
               onClick={() => setActiveTab('ALL')}
               className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all ${
@@ -441,14 +441,14 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>User ID</TableHead>
+              <TableHead className="hidden 2xl:table-cell">User ID</TableHead>
               <TableHead>Email tài khoản</TableHead>
-              <TableHead>Phân loại vai trò</TableHead>
+              <TableHead>Vai trò</TableHead>
               <TableHead>Điều khoản AI</TableHead>
               <TableHead>Gói VIP</TableHead>
-              <TableHead>Ngày đăng ký</TableHead>
+              <TableHead className="hidden xl:table-cell">Ngày đăng ký</TableHead>
               <TableHead>Trạng thái</TableHead>
-              <TableHead className="text-right">Quản lý / Phân quyền</TableHead>
+              <TableHead className="text-right">Quản lý</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -461,14 +461,14 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
             ) : (
               filteredUsers.map((user) => (
                 <TableRow key={user.id}>
-                  <TableCell className="font-mono text-xs text-gray-500 dark:text-slate-400">{user.id}</TableCell>
+                  <TableCell className="hidden 2xl:table-cell font-mono text-xs text-gray-500 dark:text-slate-400 max-w-[140px] truncate" title={user.id}>{user.id}</TableCell>
                   <TableCell className="font-bold text-gray-900 dark:text-white">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div className="w-7 h-7 rounded-full bg-gradient-to-br from-indigo-500 to-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
                         {user.email.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <span className="truncate block">{user.email}</span>
+                        <span className="truncate block max-w-[160px] sm:max-w-[220px] xl:max-w-[260px]" title={user.email}>{user.email}</span>
                         {/* Hiển thị cổng được phép nếu đã phân quyền tùy chỉnh */}
                         {user.allowedPortals && user.allowedPortals.length > 0 && (
                           <div className="flex flex-wrap gap-1 mt-0.5">
@@ -482,12 +482,12 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell>{renderRoleBadge(user.role)}</TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">{renderRoleBadge(user.role)}</TableCell>
+                  <TableCell className="whitespace-nowrap">
                     {user.role === 'Candidate' ? (
                       user.aiConsent?.accepted ? (
                         <div className="inline-flex flex-col">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 w-fit">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 w-fit whitespace-nowrap">
                             ✓ Đã đồng ý ({user.aiConsent.policyVersion || 'v3.4'})
                           </span>
                           {user.aiConsent.acceptedAt && (
@@ -497,14 +497,14 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                           )}
                         </div>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 whitespace-nowrap">
                           ✗ Chưa đồng ý
                         </span>
                       )
                     ) : user.role === 'Recruiter' ? (
                       user.recruiterTermsConsent?.accepted ? (
                         <div className="inline-flex flex-col">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 w-fit">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 w-fit whitespace-nowrap">
                             ✓ Đã đồng ý NTD ({user.recruiterTermsConsent.policyVersion || 'v1.0'})
                           </span>
                           {user.recruiterTermsConsent.acceptedAt && (
@@ -514,7 +514,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                           )}
                         </div>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 whitespace-nowrap">
                           ✗ Chưa đồng ý NTD
                         </span>
                       )
@@ -522,12 +522,12 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                       <span className="text-xs text-gray-400">—</span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     {user.role === 'Admin' ? (
                       <span className="text-xs text-gray-400">—</span>
                     ) : user.vipStatus?.hasActiveVip && user.vipStatus.activeVip ? (
                       <div className="inline-flex flex-col">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800 w-fit">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 dark:bg-pink-950/60 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-800 w-fit whitespace-nowrap">
                           👑 {user.vipStatus.activeVip.packageName}
                         </span>
                         <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
@@ -536,7 +536,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                       </div>
                     ) : user.vipStatus?.latestTransaction ? (
                       <div className="inline-flex flex-col">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border border-gray-200 dark:border-slate-700 w-fit">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border border-gray-200 dark:border-slate-700 w-fit whitespace-nowrap">
                           {user.vipStatus.latestTransaction.status === 'CANCELLED' ? 'Đã hủy' : 'Hết hạn / Lỗi'}
                         </span>
                         <span className="text-[10px] text-gray-400 mt-0.5 truncate max-w-[140px]">
@@ -544,10 +544,10 @@ export const UserTable: React.FC<UserTableProps> = ({ users, initialRole = 'ALL'
                         </span>
                       </div>
                     ) : (
-                      <span className="text-[11px] text-gray-400">Chưa mua gói</span>
+                      <span className="text-[11px] text-gray-400 whitespace-nowrap">Chưa mua gói</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-gray-500 dark:text-slate-400">{formatDate(user.createdAt)}</TableCell>
+                  <TableCell className="hidden xl:table-cell text-xs text-gray-500 dark:text-slate-400 whitespace-nowrap">{formatDate(user.createdAt)}</TableCell>
                   <TableCell>{renderStatusBadge(user.status)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">

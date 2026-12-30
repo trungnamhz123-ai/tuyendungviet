@@ -111,15 +111,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 
   // Nếu là Admin hợp lệ -> Render giao diện Admin (responsive drawer trên mobile/tablet)
   return (
-    <div className="flex min-h-screen bg-zinc-50 text-zinc-900 font-sans dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex min-h-screen bg-zinc-50 text-zinc-900 font-sans dark:bg-zinc-950 dark:text-zinc-100 overflow-x-hidden">
       <AdminSidebar
         menuItems={adminMenu}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 w-full">
         <AdminHeader onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-        <main className="flex-1 p-4 sm:p-6 overflow-y-auto">{children}</main>
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 overflow-y-auto min-w-0">{children}</main>
       </div>
     </div>
   );

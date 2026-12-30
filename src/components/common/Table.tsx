@@ -51,7 +51,7 @@ export const TableHead: React.FC<React.ThHTMLAttributes<HTMLTableCellElement>> =
   ...props
 }) => {
   return (
-    <th className={`px-4 py-3.5 ${className}`} {...props}>
+    <th className={`px-3 sm:px-4 py-3.5 whitespace-nowrap ${className}`} {...props}>
       {children}
     </th>
   );
