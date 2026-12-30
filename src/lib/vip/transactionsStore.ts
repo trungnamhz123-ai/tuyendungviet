@@ -265,6 +265,56 @@ export async function createVipTransaction(input: {
   }
 }
 
+export async function cancelActivePackagesForUser(
+  userEmail: string,
+  role: 'Recruiter' | 'Candidate',
+  reason = 'Đã tự động hủy gói cũ khi đăng ký gói mới (không hoàn tiền)',
+  excludeTransactionCode?: string
+): Promise<void> {
+  const emailLower = userEmail.trim().toLowerCase();
+  if (!emailLower) return;
+  try {
+    await dbConnect();
+    await VipTransactionModel.updateMany(
+      {
+        userEmail: { $regex: new RegExp(`^${emailLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+        role,
+        status: 'COMPLETED',
+        ...(excludeTransactionCode ? { transactionCode: { $ne: excludeTransactionCode } } : {}),
+      },
+      {
+        $set: {
+          status: 'CANCELLED',
+          processedBy: 'AUTO_UPGRADE_REPLACE',
+          note: reason,
+        },
+      }
+    );
+  } catch {
+    // Fallback to in-memory
+  }
+
+  const list = globalThis.__VIP_TRANSACTIONS__ || [];
+  const now = new Date().toISOString();
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    if (
+      t.userEmail.toLowerCase() === emailLower &&
+      t.role === role &&
+      t.status === 'COMPLETED' &&
+      t.transactionCode !== excludeTransactionCode
+    ) {
+      list[i] = {
+        ...t,
+        status: 'CANCELLED',
+        processedBy: 'AUTO_UPGRADE_REPLACE',
+        note: reason,
+        updatedAt: now,
+      };
+    }
+  }
+}
+
 export async function updateVipTransactionStatus(params: {
   transactionCode: string;
   status: VipTransactionStatus;

@@ -89,67 +89,140 @@ export default function KiemTraGoiVipPage() {
 
   const isRecruiter = user?.role === 'Recruiter';
 
-  const quotaCards = isRecruiter && matchedPkg
-    ? [
-        {
-          icon: '📢',
-          badge: matchedPkg.maxActiveJobs === null ? 'KHÔNG GIỚI HẠN' : `TỐI ĐA ${matchedPkg.maxActiveJobs} TIN`,
-          title: 'Tin tuyển dụng đồng thời',
-          usage: `Gói hỗ trợ ${matchedPkg.maxActiveJobs === null ? 'không giới hạn' : `${matchedPkg.maxActiveJobs} tin`} đang mở`,
-          pct: matchedPkg.maxActiveJobs === null ? 80 : 60,
-        },
-        {
-          icon: '🚀',
-          badge: `HỆ SỐ ${matchedPkg.priorityWeight}X`,
-          title: 'Ưu tiên xếp hạng AI',
-          usage: `Hệ số hiển thị ${matchedPkg.priorityWeight}x trên trang chủ`,
-          pct: Math.min(100, Math.round((matchedPkg.priorityWeight / 2.5) * 100)),
-        },
-        {
-          icon: '⚡',
-          badge: matchedPkg.pushTopPerDay > 0 ? `${matchedPkg.pushTopPerDay} LẦN / NGÀY` : 'TIÊU CHUẨN',
-          title: 'Tự động đẩy Top giờ vàng',
-          usage: matchedPkg.pushTopPerDay > 0 ? `Đẩy top ${matchedPkg.pushTopPerDay} lần mỗi ngày` : 'Chưa kích hoạt đẩy top',
-          pct: matchedPkg.pushTopPerDay > 0 ? 75 : 20,
-        },
-        {
-          icon: '💎',
-          badge: matchedPkg.talentUnlockLimit > 0 ? `${matchedPkg.talentUnlockLimit} HỒ SƠ` : 'CHƯA MỞ',
-          title: 'Mở khóa hồ sơ Talent Pool',
-          usage: matchedPkg.talentUnlockLimit > 0 ? `Hạn mức mở ${matchedPkg.talentUnlockLimit} CV ứng viên` : 'Nâng cấp VIP để mở khóa CV',
-          pct: matchedPkg.talentUnlockLimit > 0 ? 70 : 15,
-        },
-      ]
-    : [
-        {
-          icon: '✨',
-          badge: 'KHÔNG GIỚI HẠN',
-          title: 'Chấm điểm & Tối ưu CV AI',
-          usage: 'Phân tích CV thật & chấm điểm khớp JD',
-          pct: 75,
-        },
-        {
-          icon: '📄',
-          badge: 'KHÔNG GIỚI HẠN',
-          title: 'Xuất file PDF chuẩn ATS',
-          usage: 'Xuất CV 1 trang chuẩn ATS không giới hạn',
-          pct: 55,
-        },
-        {
-          icon: '💎',
-          badge: 'ĐẶC QUYỀN VIP',
-          title: 'Việc làm ưu tiên & Huy hiệu VIP',
-          usage: 'Nổi bật hồ sơ trước Nhà tuyển dụng',
-          pct: 68,
-        },
-        {
-          icon: '🎯',
-          badge: 'AI MATCHING',
-          title: 'Gợi ý việc làm phù hợp (>= 40%)',
-          usage: 'Khớp nối thông minh theo kỹ năng thực tế',
-          pct: 85,
-        },
-      ];
+  const candTier = (() => {
+    const id = String(activeVip?.packageId || '').toLowerCase();
+    const name = String(activeVip?.packageName || '').toLowerCase();
+    if (id.includes('ultimate') || name.includes('ultimate')) return 'ultimate';
+    if (id.includes('pro') || name.includes('pro')) return 'pro';
+    if (id.includes('trial') || name.includes('thử') || name.includes('7')) return 'trial';
+    return 'pro';
+  })();
+
+  const quotaCards = !activeVip
+    ? []
+    : isRecruiter && matchedPkg
+      ? [
+          {
+            icon: '📢',
+            badge: matchedPkg.maxActiveJobs === null ? 'KHÔNG GIỚI HẠN' : `TỐI ĐA ${matchedPkg.maxActiveJobs} TIN`,
+            title: 'Tin tuyển dụng đồng thời',
+            usage: `Gói hỗ trợ ${matchedPkg.maxActiveJobs === null ? 'không giới hạn' : `${matchedPkg.maxActiveJobs} tin`} đang mở`,
+            pct: matchedPkg.maxActiveJobs === null ? 80 : 60,
+          },
+          {
+            icon: '🚀',
+            badge: `HỆ SỐ ${matchedPkg.priorityWeight}X`,
+            title: 'Ưu tiên xếp hạng AI',
+            usage: `Hệ số hiển thị ${matchedPkg.priorityWeight}x trên trang chủ`,
+            pct: Math.min(100, Math.round((matchedPkg.priorityWeight / 2.5) * 100)),
+          },
+          {
+            icon: '⚡',
+            badge: matchedPkg.pushTopPerDay > 0 ? `${matchedPkg.pushTopPerDay} LẦN / NGÀY` : 'TIÊU CHUẨN',
+            title: 'Tự động đẩy Top giờ vàng',
+            usage: matchedPkg.pushTopPerDay > 0 ? `Đẩy top ${matchedPkg.pushTopPerDay} lần mỗi ngày` : 'Chưa kích hoạt đẩy top',
+            pct: matchedPkg.pushTopPerDay > 0 ? 75 : 20,
+          },
+          {
+            icon: '💎',
+            badge: matchedPkg.talentUnlockLimit > 0 ? `${matchedPkg.talentUnlockLimit} HỒ SƠ` : 'CHƯA MỞ',
+            title: 'Mở khóa hồ sơ Talent Pool',
+            usage: matchedPkg.talentUnlockLimit > 0 ? `Hạn mức mở ${matchedPkg.talentUnlockLimit} CV ứng viên` : 'Nâng cấp VIP để mở khóa CV',
+            pct: matchedPkg.talentUnlockLimit > 0 ? 70 : 15,
+          },
+        ]
+      : candTier === 'ultimate'
+        ? [
+            {
+              icon: '✨',
+              badge: 'ULTIMATE · KHÔNG GIỚI HẠN',
+              title: 'Chấm điểm & Tối ưu CV AI',
+              usage: 'Phân tích CV & chấm điểm khớp JD không giới hạn',
+              pct: 95,
+            },
+            {
+              icon: '📄',
+              badge: 'KHÔNG GIỚI HẠN',
+              title: 'Xuất file PDF chuẩn ATS',
+              usage: 'Xuất mọi mẫu CV cao cấp chuẩn ATS không giới hạn',
+              pct: 90,
+            },
+            {
+              icon: '💎',
+              badge: 'ƯU TIÊN TỐI ĐA',
+              title: 'Việc làm ưu tiên & Huy hiệu Ultimate',
+              usage: 'Đẩy hồ sơ lên đầu danh sách Nhà tuyển dụng',
+              pct: 92,
+            },
+            {
+              icon: '🎯',
+              badge: 'AI MATCHING PRO',
+              title: 'Gợi ý việc làm phù hợp (>= 40%)',
+              usage: 'Phỏng vấn thử AI không giới hạn & ưu tiên khớp việc',
+              pct: 96,
+            },
+          ]
+        : candTier === 'trial'
+          ? [
+              {
+                icon: '✨',
+                badge: 'DÙNG THỬ · 3 LƯỢT',
+                title: 'Chấm điểm & Tối ưu CV AI',
+                usage: 'Tối đa 3 lượt phân tích CV khớp JD trong 7 ngày',
+                pct: 35,
+              },
+              {
+                icon: '📄',
+                badge: '2 BẢN / TUẦN',
+                title: 'Xuất file PDF chuẩn ATS',
+                usage: 'Xuất tối đa 2 bản CV chuẩn ATS',
+                pct: 40,
+              },
+              {
+                icon: '💎',
+                badge: 'TRẢI NGHIỆM 7 NGÀY',
+                title: 'Huy hiệu Ứng viên VIP Dùng Thử',
+                usage: 'Hiển thị huy hiệu VIP trong 7 ngày dùng thử',
+                pct: 45,
+              },
+              {
+                icon: '🎯',
+                badge: 'AI MATCHING',
+                title: 'Gợi ý việc làm phù hợp',
+                usage: 'Khớp nối việc làm cơ bản trong kỳ dùng thử',
+                pct: 50,
+              },
+            ]
+          : [
+              {
+                icon: '✨',
+                badge: 'PRO · 20 LƯỢT / THÁNG',
+                title: 'Chấm điểm & Tối ưu CV AI',
+                usage: 'Tối đa 20 lượt phân tích CV thật & chấm điểm khớp JD',
+                pct: 65,
+              },
+              {
+                icon: '📄',
+                badge: 'KHÔNG GIỚI HẠN',
+                title: 'Xuất file PDF chuẩn ATS',
+                usage: 'Xuất CV 1 trang chuẩn ATS không giới hạn',
+                pct: 60,
+              },
+              {
+                icon: '💎',
+                badge: 'ĐẶC QUYỀN PRO',
+                title: 'Việc làm ưu tiên & Huy hiệu VIP Pro',
+                usage: 'Nổi bật hồ sơ trước Nhà tuyển dụng',
+                pct: 70,
+              },
+              {
+                icon: '🎯',
+                badge: 'AI MATCHING',
+                title: 'Gợi ý việc làm phù hợp (>= 40%)',
+                usage: 'Khớp nối thông minh theo kỹ năng thực tế',
+                pct: 78,
+              },
+            ];
 
   const [sendingVatCode, setSendingVatCode] = useState<string | null>(null);
 
@@ -204,7 +277,9 @@ export default function KiemTraGoiVipPage() {
     if (!user?.email) return;
     if (
       typeof window !== 'undefined' &&
-      !window.confirm(`Bạn có chắc chắn muốn hủy gói "${packageName}" (${transactionCode}) không?`)
+      !window.confirm(
+        `⚠️ LƯU Ý: Khi hủy gói "${packageName}" (${transactionCode}), gói sẽ ngừng hiệu lực ngay lập tức và KHÔNG được hoàn tiền cho thời gian còn lại.\n\nBạn có chắc chắn muốn hủy gói không?`
+      )
     ) {
       return;
     }
@@ -547,45 +622,56 @@ export default function KiemTraGoiVipPage() {
               )}
             </section>
 
-            {/* Usage & Quotas Bento 4 Cards */}
-            <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-extrabold">Thống Kê Mức Độ Sử Dụng Quyền Lợi</h3>
-                {activeVip && (
+            {/* Usage & Quotas Bento 4 Cards (Chỉ hiển thị khi đang có gói VIP hoạt động) */}
+            {activeVip ? (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-lg font-extrabold">
+                    Thống Kê Mức Độ Sử Dụng Quyền Lợi ({activeVip.packageName})
+                  </h3>
                   <span className="text-xs text-gray-500 dark:text-[#e3bdbf]">
                     Chu kỳ hiện tại: {new Date(activeVip.activatedAt).toLocaleDateString('vi-VN')} –{' '}
                     {new Date(activeVip.expiresAt).toLocaleDateString('vi-VN')}
                   </span>
-                )}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {quotaCards.map((card, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl bg-white dark:bg-[#1c2028]/75 border border-pink-100 dark:border-[#5b4041]/30 p-5 flex flex-col justify-between gap-4 hover:border-[#b10e6b] dark:hover:border-[#ffb2b7]/50 transition-all shadow-xs"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="w-10 h-10 rounded-xl bg-pink-50 dark:bg-[#ff516a]/15 border border-pink-200 dark:border-[#ffb2b7]/30 flex items-center justify-center text-lg">
-                        {card.icon}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                  {quotaCards.map((card, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-2xl bg-white dark:bg-[#1c2028]/75 border border-pink-100 dark:border-[#5b4041]/30 p-5 flex flex-col justify-between gap-4 hover:border-[#b10e6b] dark:hover:border-[#ffb2b7]/50 transition-all shadow-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="w-10 h-10 rounded-xl bg-pink-50 dark:bg-[#ff516a]/15 border border-pink-200 dark:border-[#ffb2b7]/30 flex items-center justify-center text-lg">
+                          {card.icon}
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-[#262a33] text-[#b10e6b] dark:text-[#ffb2b7] text-[10px] font-extrabold">
+                          {card.badge}
+                        </span>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-[#262a33] text-[#b10e6b] dark:text-[#ffb2b7] text-[10px] font-extrabold">
-                        {card.badge}
-                      </span>
+                      <div>
+                        <h4 className="text-sm font-bold">{card.title}</h4>
+                        <p className="text-xs text-gray-500 dark:text-[#e3bdbf] mt-1">{card.usage}</p>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-[#31353e] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#ff516a] to-[#aa0266]"
+                          style={{ width: `${card.pct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="text-sm font-bold">{card.title}</h4>
-                      <p className="text-xs text-gray-500 dark:text-[#e3bdbf] mt-1">{card.usage}</p>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-[#31353e] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#ff516a] to-[#aa0266]"
-                        style={{ width: `${card.pct}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
+            ) : (
+              <section className="rounded-2xl bg-white dark:bg-[#1c2028]/75 border border-dashed border-pink-200 dark:border-[#5b4041]/50 p-6 text-center space-y-2 shadow-xs">
+                <h3 className="text-base font-extrabold text-gray-900 dark:text-white">
+                  Thống Kê Mức Độ Sử Dụng Quyền Lợi
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-[#e3bdbf]">
+                  Bạn chưa có gói VIP nào đang hoạt động nên chưa có thanh tiến độ sử dụng quyền lợi.
+                </p>
+              </section>
+            )}
 
             {/* 2-Column: Payment Methods & VAT Billing Info */}
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -4,6 +4,7 @@ import {
   createVipTransaction,
   updateVipTransactionStatus,
   computeVipStats,
+  cancelActivePackagesForUser,
 } from '@/lib/vip/transactionsStore';
 import { VipPaymentMethod, VipTransactionStatus } from '@/lib/db/models/VipTransaction';
 import { pushNotification } from '@/lib/notifications/store';
@@ -136,6 +137,15 @@ export async function POST(request: Request) {
       simulateFailure: Boolean(body?.simulateFailure),
       note: typeof body?.note === 'string' ? body.note : '',
     });
+
+    if (transaction.status === 'COMPLETED') {
+      await cancelActivePackagesForUser(
+        userEmail,
+        transaction.role,
+        `Đã tự động hủy để chuyển sang gói mới "${transaction.packageName}" (không hoàn tiền gói cũ).`,
+        transaction.transactionCode
+      );
+    }
 
     if (transaction.status === 'FAILED' || transaction.status === 'REJECTED') {
       pushNotification({

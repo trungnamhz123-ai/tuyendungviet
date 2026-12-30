@@ -107,7 +107,15 @@ export function VipPackagesView({
   const [hasTrialUpgradeDiscount, setHasTrialUpgradeDiscount] = useState(false);
   const [hasActiveVip, setHasActiveVip] = useState(false);
   const [purchasedPackages, setPurchasedPackages] = useState<string[]>([]);
-  const [activeVipInfo, setActiveVipInfo] = useState<{ packageName: string; remainingDays: number } | null>(null);
+  const [activeVipInfo, setActiveVipInfo] = useState<{
+    packageName: string;
+    remainingDays: number;
+    expiresAt?: string;
+  } | null>(null);
+  const [pendingUpgrade, setPendingUpgrade] = useState<{
+    targetName: string;
+    checkoutUrl: string;
+  } | null>(null);
   const [activePackages, setActivePackages] = useState<
     Array<{
       transactionCode: string;
@@ -241,6 +249,7 @@ export function VipPackagesView({
             setActiveVipInfo({
               packageName: json.data.activeVip.packageName,
               remainingDays: json.data.activeVip.remainingDays,
+              expiresAt: json.data.activeVip.expiresAt,
             });
           } else {
             setActiveVipInfo(null);
@@ -386,7 +395,15 @@ export function VipPackagesView({
       deductedFee: String(pricing.deducted),
       cycle: `${pkg.durationDays} ngày`,
     });
-    router.push(`/thanh-toan?${params.toString()}`);
+    const checkoutUrl = `/thanh-toan?${params.toString()}`;
+    if (activeVipInfo) {
+      setPendingUpgrade({
+        targetName: pkg.name,
+        checkoutUrl,
+      });
+      return;
+    }
+    router.push(checkoutUrl);
   };
 
   const handleOpenCandidateCheckout = (cpkg: CandidatePackageConfig) => {
@@ -411,7 +428,15 @@ export function VipPackagesView({
       deductedFee: '0',
       cycle: isAnnualCandidate ? `1 Năm (Tiết kiệm ${cpkg.annualDiscountPct}%)` : '1 Tháng',
     });
-    router.push(`/thanh-toan?${params.toString()}`);
+    const checkoutUrl = `/thanh-toan?${params.toString()}`;
+    if (activeVipInfo) {
+      setPendingUpgrade({
+        targetName: cpkg.name,
+        checkoutUrl,
+      });
+      return;
+    }
+    router.push(checkoutUrl);
   };
 
   const handleConfirmPayment = async () => {
@@ -2021,6 +2046,70 @@ export function VipPackagesView({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {pendingUpgrade && activeVipInfo && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-amber-200 dark:border-slate-800 max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-extrabold uppercase mb-1">
+                  Thông báo đổi / nâng cấp gói VIP
+                </span>
+                <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">
+                  Bạn đang có gói VIP còn hiệu lực
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingUpgrade(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-slate-800 border border-amber-200 dark:border-slate-700 text-xs space-y-1.5">
+              <p className="text-gray-800 dark:text-slate-200">
+                • Gói hiện tại: <strong className="text-pink-600 dark:text-pink-400">{activeVipInfo.packageName}</strong>
+              </p>
+              <p className="text-gray-800 dark:text-slate-200">
+                • Thời hạn còn lại: <strong>còn {activeVipInfo.remainingDays} ngày</strong>
+                {activeVipInfo.expiresAt
+                  ? ` (hết hạn ngày ${new Date(activeVipInfo.expiresAt).toLocaleDateString('vi-VN')})`
+                  : ''}
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200 leading-relaxed">
+              ⚠️ <strong>Lưu ý quan trọng (Không hoàn tiền):</strong> Nếu bạn tiếp tục đăng ký gói mới{' '}
+              <strong>{pendingUpgrade.targetName}</strong>, gói cũ{' '}
+              <strong>{activeVipInfo.packageName}</strong> sẽ bị <strong>hủy ngay lập tức</strong> và hệ thống{' '}
+              <strong>không hoàn tiền</strong> cho phần thời gian còn lại của gói cũ.
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setPendingUpgrade(null)}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Giữ gói cũ
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = pendingUpgrade.checkoutUrl;
+                  setPendingUpgrade(null);
+                  router.push(target);
+                }}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+              >
+                Tôi hiểu (Không hoàn tiền) &amp; Đăng ký gói mới
+              </button>
+            </div>
           </div>
         </div>
       )}
