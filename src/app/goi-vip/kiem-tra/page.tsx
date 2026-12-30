@@ -31,6 +31,10 @@ export default function KiemTraGoiVipPage() {
   const [activePackages, setActivePackages] = useState<ActiveVipSummary[]>([]);
   const [history, setHistory] = useState<VipTransactionRecord[]>([]);
   const [cancellingCode, setCancellingCode] = useState<string | null>(null);
+  const [cancelConfirmPkg, setCancelConfirmPkg] = useState<{
+    transactionCode: string;
+    packageName: string;
+  } | null>(null);
   const [autoRenew, setAutoRenew] = useState(true);
   const [defaultMethod, setDefaultMethod] = useState<'vnpay' | 'vietqr' | 'card'>('vnpay');
 
@@ -385,16 +389,14 @@ export default function KiemTraGoiVipPage() {
     }
   };
 
-  const handleCancelPackage = async (transactionCode: string, packageName: string) => {
+  const handleCancelPackage = (transactionCode: string, packageName: string) => {
     if (!user?.email) return;
-    if (
-      typeof window !== 'undefined' &&
-      !window.confirm(
-        `⚠️ LƯU Ý: Khi hủy gói "${packageName}" (${transactionCode}), gói sẽ ngừng hiệu lực ngay lập tức và KHÔNG được hoàn tiền cho thời gian còn lại.\n\nBạn có chắc chắn muốn hủy gói không?`
-      )
-    ) {
-      return;
-    }
+    setCancelConfirmPkg({ transactionCode, packageName });
+  };
+
+  const confirmCancelPackage = async () => {
+    if (!user?.email || !cancelConfirmPkg) return;
+    const { transactionCode, packageName } = cancelConfirmPkg;
 
     setCancellingCode(transactionCode);
     try {
@@ -415,7 +417,8 @@ export default function KiemTraGoiVipPage() {
       setActiveVip(json.data?.activeVip || null);
       setActivePackages(Array.isArray(json.data?.activePackages) ? json.data.activePackages : []);
       setHistory(Array.isArray(json.data?.userTransactions) ? json.data.userTransactions : []);
-      showToast(`Đã hủy gói "${packageName}" thành công.`);
+      setCancelConfirmPkg(null);
+      showToast(`Đã hủy gói "${packageName}" thành công (không hoàn tiền).`);
     } catch {
       showToast('Có lỗi xảy ra khi hủy gói VIP.');
     } finally {
@@ -1190,6 +1193,59 @@ export default function KiemTraGoiVipPage() {
 
         <FooterLinksSection />
       </main>
+
+      {cancelConfirmPkg && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-rose-200 dark:border-slate-800 max-w-md w-full p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[10px] font-extrabold uppercase mb-1">
+                  Xác nhận hủy gói VIP
+                </span>
+                <h3 className="text-lg font-extrabold text-gray-900 dark:text-white">
+                  Hủy gói &ldquo;{cancelConfirmPkg.packageName}&rdquo;?
+                </h3>
+                <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
+                  Mã giao dịch: <span className="font-mono font-bold">{cancelConfirmPkg.transactionCode}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelConfirmPkg(null)}
+                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-200 leading-relaxed">
+              ⚠️ <strong>Lưu ý quan trọng (Không hoàn tiền):</strong> Khi bạn tự hủy gói{' '}
+              <strong>{cancelConfirmPkg.packageName}</strong>, gói sẽ <strong>ngừng hiệu lực ngay lập tức</strong> và hệ thống{' '}
+              <strong>KHÔNG hoàn tiền</strong> cho phần thời gian còn lại.
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setCancelConfirmPkg(null)}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              >
+                Giữ lại gói
+              </button>
+              <button
+                type="button"
+                disabled={cancellingCode === cancelConfirmPkg.transactionCode}
+                onClick={confirmCancelPackage}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {cancellingCode === cancelConfirmPkg.transactionCode
+                  ? 'Đang hủy...'
+                  : 'Tôi hiểu (Không hoàn tiền) & Hủy gói'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toastMsg && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-5 py-2.5 rounded-full shadow-2xl text-xs font-bold">
